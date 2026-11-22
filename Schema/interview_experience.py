@@ -7,17 +7,16 @@
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from Schema.agent import DimensionScores
-
+from Schema.agent import Dimension
 
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid",str_strip_whitespace=True)
 
 class ExperienceTag(_Strict):
     seq: int=Field(ge=1,description="题目在原文档里的序号")
-    dimension: DimensionScores
+    dimension: Dimension
     intent: str = Field(min_length=1,description="考察意图，一句话")
-    followup_chain: list[str] = Field(default_factory=list,description="追问链，递进追问下去")
+    followup_chain: list[str] = Field(min_length=1,max_length=3,description="追问链，递进追问下去")
     tags: list[str] = Field(default_factory=list,description="涉及的技术标签")
 
 class ExperienceTagBatch(_Strict):
