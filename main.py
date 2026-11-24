@@ -8,6 +8,7 @@ import redis.asyncio as aioredis
 from app.api.routes import health
 from app.api.chat import router as chat_router
 from app.api.ingest import router as ingest_router
+from app.api.project import router as project_router
 
 from app.core.config import settings
 from app.core.db import engine, init_models
@@ -48,3 +49,4 @@ async def say_hello(name: str):
 app.include_router(health.router)
 app.include_router(chat_router)
 app.include_router(ingest_router)
+app.include_router(project_router)

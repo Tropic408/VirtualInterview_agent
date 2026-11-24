@@ -78,7 +78,7 @@ demo。
     README、入口文件、配置文件、每模块最大的文件；代码不全文读，用 AST
     抽 import / 类 /
     函数签名，几十行"骨架"几乎零成本，且是**确定性证据**。
-3.  **逐文件小摘要**：选中的文件单独调 `qwen-flash`，超长先截断（头部 +
+3.  **逐文件小摘要**：选中的文件单独调 `qwen-plus`（2026-11-23 统一模型后的口径；原写 `qwen-flash`），超长先截断（头部 +
     签名 + README 段落足够），单次调用都很小。
 4.  **汇总**：小摘要拼起来远小于原文，再一次调用汇成最终项目摘要。中型项目从全量几万
     token 压到几千 token。
@@ -112,8 +112,8 @@ demo。
   `updated_at`，支持断线恢复（2026-11-09 确认）
 - 调试走纯 CLI / FastAPI 自带 Swagger，不写前端（2026-11-09 确认，省 1–2
   天工期）
-- 面经拆解只做两个字段：考察维度、追问链模板
-- 面经存储箱复用 RAG 项目已跑通的检索方案
+- 面经拆解：v1 必做两个字段（考察维度、追问链模板）；2026-11-23 实际又落了 **考察意图 `intent`** 与 **技术标签 `tags`**，存在 `tags_json` 里，不加列
+- 面经存储箱复用 RAG 项目已跑通的检索方案（2026-11-23 修正：复用**做法**，但集合独立为 `experience_kb`，不与项目资料的 `rag_kb` 混用）
 - 各 Agent 输入输出固定为结构化格式
 - 评测脚本随 v1 落地
 
@@ -138,10 +138,11 @@ demo。
 **出题 Agent**
 
 
-输入：项目摘要（文件解析结果）+ 岗位/技术栈 +
-按覆盖缺口选出的面经结构记录  
-输出：`{ id, dimension, text, source: "project"|"interview_experience" }`，一批 5–8
-题
+输入：项目摘要（文件解析结果）+ 岗位/技术栈 + 面经结构记录  
+（2026-11-23：v1 先整批传入面经记录，按覆盖缺口挑选留到 v3；面经未接入时传空，只依据项目摘要出题。）
+输出：`{ questions: [ { id, dimension, text, source: "project"|"interview_experience" } ] }`，
+外层包一层 `questions` 数组，一批 5–8 题；v1 实际固定 6 道（`MAX_QUESTIONS=6`）。
+`id` 形如 `Q1`…`Q6`，同批内不允许重复（Pydantic 模型级校验）。
 
 
 职责：把"项目里的真东西"和"面经里的问法"对上，生成围绕项目本身的问题。
@@ -151,9 +152,9 @@ demo。
 **打分 Agent**
 
 
-输入：问题 + 用户回答  
-输出：`{ question_id, scores: { 正确性, 深度, 条理, 表达 }, comment }`，分项打分
-1–5
+输入：问题 + 用户回答 + 项目材料（v1 暂用项目摘要代替）+ 该题的主考维度  
+输出：`{ question_id, scores: { 正确性, 深度, 条理, 表达 }, on_topic, comment, evidence }`，分项打分 1–5。`on_topic` 是布尔（是否切题），`evidence` 是引用的项目片段数组。
+（2026-11-23 补：`on_topic` 不是评分维度，只供状态机决定「追问 / 拉回 / 换题」，不进 5 分制。）
 
 
 职责：绝不直接甩总分；分项分数是面试时讲"评分怎么保证靠谱"的依据。
@@ -174,33 +175,44 @@ rubric；这步兼作评测三指标中"回答质量"的落地。LLM
 
 
 输入：问题 + 用户回答 + 打分结果 + 追问链模板  
-输出：`{ question_id, depth, template_id, text }`
+输出：`{ question_id, depth, template_id, text }`；面经未接入时 `template_id` 允许为空串（v1 现状）
 
 
 职责：灵魂所在。按追问链模板决定往深挖（"为什么是这样？""边界情况呢？"），挖几层由回答质量决定。
 
-退出规则（2026-11-09 补）：追问是**带退出条件的状态机**，不靠模型自觉——①
-**深度上限**：State 里落 `max_depth=3` + `should_continue`
-两个字段（2026-11-09 确认），到顶即收、换题；② **答不上出口**：连续 1–2
-次低分，不往深挖，降一级换个角度问一次，再不行就切维度（真实面试官也是这么给台阶的）；③
-**跑题出口**：答案明显偏离，拉回一次不中即换题，不纠缠；④
-**总量兜底**：单场 5–8 题封顶。低分→降级/换题、高分→深挖，正好用
-LangGraph 条件边表达。
+退出规则（2026-11-09 补，2026-11-23 按实现写实）：追问是**带退出条件的状态机**，不靠模型自觉——
+① **深度上限**：State 里落 `max_depth=3` + `should_continue` 两个字段，到顶即收、换题；
+② **答不上出口**：四维平均分 ≤ `LOW_SCORE`（=2）判为低分，第一次低分降一级换个角度问一次
+（`downgrade_used` 只允许一次），再低就换下一题；③ **跑题出口**：打分 Agent 给 `on_topic=false` 时
+拉回一次（`redirect_used` 只允许一次），仍跑题即换题；④ **总量兜底**：`MAX_QUESTIONS=6` 封顶
+（文档原写的 5–8 区间取中值）。低分→降级/换题、高分→深挖，正好用 LangGraph 条件边表达。
 
 
-面经存储箱一条记录分两个字段：**原文块走向量**（管"语义像不像"），**结构化字段做元数据**（考察维度、追问链模板、岗位标签；管"该不该匹配"，不参与
-embedding）。两条数据结构示例：
+面经存储箱一条记录分两部分：**原文块走向量**（管"语义像不像"），**结构化字段做元数据**（考察维度、追问链模板、考察意图、技术标签；管"该不该匹配"，不参与 embedding）。
+
+2026-11-23 落地时确定两个做法：
+
+1. **单独建 `experience_kb` 集合**（1024 维 / Cosine），不与项目资料的 `rag_kb` 混用——面经是"面试官的提问风格"，混进去会被 `/api/chat` 当成项目事实检索出来。
+2. **向量文本用「考察意图 + 原题」拼接**。只嵌原题的话，"你最引以为傲的是哪一个"这类泛问题和任何查询都高相似，带上意图才有区分度。
+
+MySQL `interview_experiences` 与 Qdrant `experience_kb` 共用同一个 `uuid5(source#seq)` 作 id，重跑是覆盖不是追加（实测连跑两次仍是 15 条 / 15 点）。数据结构示例：
 
 ```
 {
-  "interview_experience": { "raw_text": "面试官先问RAG的切分策略…",
-               "dimension": "检索与切分",
-               "followup_template": "为什么按这个块大小切？→ 如果文档很长怎么办？",
-               "tags": ["Python", "RAG"] },
-  "question": { "id": "q-001", "dimension": "系统设计", "text": "…", "source": "project" },
-  "score":    { "question_id": "q-001",
+  "interview_experience": {
+    "id": "<uuid5(source#seq)>",
+    "point_id": "<同上，指向 Qdrant 点>",
+    "raw_text": "面试官先问RAG的切分策略…",
+    "dimension": "深度",
+    "followup_template": "为什么按这个块大小切？ → 如果文档很长怎么办？",
+    "tags_json": "{\"source\":\"test001.docx\",\"intent\":\"考察…\",\"tags\":[\"Python\",\"RAG\"]}"
+  },
+  "question": { "id": "Q1", "dimension": "深度", "text": "…", "source": "project" },
+  "score":    { "question_id": "Q1",
                 "scores": { "正确性": 3, "深度": 2, "条理": 4, "表达": 3 },
-                "comment": "…" }
+                "on_topic": true,
+                "comment": "…",
+                "evidence": ["embedder.py: batch_size=10"] }
 }
 ```
 
@@ -214,7 +226,7 @@ embedding）。两条数据结构示例：
 | 维度 | 选型 | 理由 |
 |----|----|----|
 | 语言 | Python 3.10+ | 目标岗位主力语言；RAG 项目同一技术栈，直接续上。 |
-| 对话模型 | Qwen 系列（阿里云百炼） | 已确认，手上有 300 元额度。日常出题、打分、拆面经用 `qwen-flash`；觉得追问质量不够，单把追问换 `qwen-plus`，几厘一次，额度用到投递季花不完。 |
+| 对话模型 | Qwen 系列（阿里云百炼） | 已确认，手上有 300 元额度。**2026-11-23 调整**：统一用 `qwen-plus`（`settings.llm_model`），原计划「日常 qwen-flash、追问换 qwen-plus」未采用——三个 Agent 共用一套模型便于对比，v1 的量级下两者差价可忽略。随机性改由**按角色设温度**控制：出题 0.8（要多样、压重样率）、打分 0.0（要可复现）、追问 0.7。 |
 | 向量化 | Qwen text-embedding 系列 | 与对话模型同账号统一管理；RAG 项目 MVP 已验证链路可行性。 |
 
 ### 核心组件
@@ -225,10 +237,10 @@ embedding）。两条数据结构示例：
 | 后端接口 | FastAPI | 自动生成接口文档，前端依此 vibecoding；Pydantic 同源校验。 |
 | 向量库 | Qdrant | 已确认。payload 过滤是原生强项，正好匹配"先按标签过滤、再用向量排序"的召回策略；已用过零学习成本，Docker 一行起。FAISS+Chroma 双栈复杂度翻倍，排除；ES 性能过剩，留给寒假认真学、二期做混合检索再上场。 |
 | 结构化输出 | Pydantic + JSON mode | 用 schema 强制打分返回分项 JSON；这是接口能锁死、后期不返工的抓手。 |
-| 持久化 | MySQL + SQLAlchemy（2026-11-09 确认） | 结构化记录（会话、题目、打分）进 MySQL，面经原文与向量走 Qdrant，各管各的；ORM 让建表和迁移有得讲。interview_sessions 表带 `status` 和 `updated_at`，断线可恢复。 |
+| 持久化 | MySQL + SQLAlchemy（2026-11-09 确认） | 结构化记录（会话、题目、打分）进 MySQL，面经原文与向量走 Qdrant，各管各的。2026-11-23 落地为四张表：`interview_sessions`（`status` + `updated_at` 支持断线恢复）、`questions`、`answers`、`interview_experiences`；追问复用 `questions`，靠 `parent_id` + `depth` 表达追问链。 |
 | 项目文件解析 | 分层解析管线 | 本地结构扫描 + AST 签名抽取（零 token、确定性证据），模型只读按信息密度挑出的文件，逐文件小摘要后汇总；详见"项目摘要怎么来"一节。 |
 | 界面 | v1 无前端：CLI / FastAPI 自带 Swagger；Vue 移至 v2（2026-11-09 确认） | Swagger 调试够用，省 1–2 天工期补给画像层和解析管线；v2 再补 Vue 观感。 |
-| 配置与密钥 | python-dotenv | API Key 和模型名都放 `.env`，不进代码库；换模型不改代码。 |
+| 配置与密钥 | pydantic-settings（2026-11-23 更正，原写 python-dotenv） | 用 `BaseSettings` + `SettingsConfigDict(env_file=".env")` 读 `.env`，字段带类型与必填校验（缺 key 启动即报错）；API Key 和模型名都放 `.env`，不进代码库，换模型不改代码。 |
 
 
 面试前值得自己想一遍的取舍题：**为什么用 LangGraph
@@ -308,3 +320,20 @@ Web 页面前移 v2、弱多 Agent 定位、rubric 20–30
 改动清单确认；评测三指标两层口径（出题质量对比：重样率/贴题度/维度覆盖度；版本验收：代码可运行性/功能完备性/回答质量）按
 2026-11-11 确认补充。本页为正式项目文档，后续按版本迭代更新。
 
+
+---
+
+## 八、文档同步记录（2026-11-23）
+
+本轮按「代码为准」校对全文，改动如下：
+
+- 出题输出补外层 `questions` 数组与固定 6 题
+- 打分输出补 `on_topic`（跑题判定，非评分维度）与 `evidence`（项目证据）
+- 追问输出注明 `template_id` 面经未接入时可为空串
+- 退出规则按实现写实：深度上限 3、`LOW_SCORE=2`、降级一次、拉回一次、总量 6 题
+- 面经存储箱：独立 `experience_kb`、`tags_json` 结构、确定性 id 与幂等重跑
+- 技术选型：模型统一 `qwen-plus` + 按角色分温度；配置由 python-dotenv 改为 pydantic-settings
+- 持久化补四张表的落地形态
+
+**仍未落地（属计划未完成，不算文档错误）**：GitHubToolkit、用户画像层生成逻辑、分层解析管线、
+评测脚本、错误处理中间件、`session_id` 全链路日志、rerank 接入。

@@ -119,3 +119,31 @@ class ExperienceItem(Base):
     tags_json: Mapped[str | None] = mapped_column(Text)
 
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class Project(Base):
+    """一次项目解析的缓存。
+
+    为什么单独一张表而不是塞进 interview_sessions：
+    解析结果是「项目资产」，一场面试用一次，但同一个人可能开多场面试，
+    甚至换岗位再面一遍。放会话表里就得每场重解析，白花钱。
+    fingerprint 命中即复用，一次都不调模型。
+    """
+    __tablename__ = "projects"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    name: Mapped[str] = mapped_column(String(128))
+    fingerprint: Mapped[str] = mapped_column(String(64), index=True)   # sha256 十六进制
+    summary: Mapped[str] = mapped_column(Text)
+    evidence_json: Mapped[str | None] = mapped_column(Text)            # 画像层读这个
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+
+
+
+
+
+
+
+
