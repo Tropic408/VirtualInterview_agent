@@ -48,8 +48,7 @@ def python_skeleton(source: str) -> str:
 
 
 async def _summarize_one(
-    client: httpx.AsyncClient, root, path, sem: asyncio.Semaphore
-) -> tuple[str, str]:
+    client: httpx.AsyncClient, root, path, sem: asyncio.Semaphore) -> tuple[str, str]:
     """单个文件摘要。sem 控制并发数。"""
     async with sem:                        # 信号量：同时最多 CONCURRENCY 个在飞
         rel = path.relative_to(root)

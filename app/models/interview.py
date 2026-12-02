@@ -21,9 +21,18 @@ class Interview(Base):
 
     id: Mapped[str] = mapped_column(String(36),primary_key=True)
     position: Mapped[str | None] = mapped_column(String(64))
+
+    # 这场面试基于哪个项目。可空：允许不开项目直接面。
+    # 不加外键约束只建索引——项目删了也不该让历史会话失去引用。
+    project_id: Mapped[str | None] = mapped_column(String(36),index=True)
     status: Mapped[str] = mapped_column(String(16),default="active",index=True)
     #用户画像层快照: 存快照而不是实时算，是为了让历史记录可复现
     profile_json: Mapped[str | None] = mapped_column(Text)
+
+    # 状态机快照（M1）：整份 InterviewState 的 JSON。
+    # 存整份而不是只存记忆位，是为了恢复时零推导——cursor、asked_count、
+    # 题池、downgrade_used / redirect_used 一并回来，不会出现快照与事件表打架。
+    state_json: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime,server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime,server_default=func.now(),onupdate=func.now()

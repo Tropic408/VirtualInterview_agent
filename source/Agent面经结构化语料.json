@@ -1,0 +1,123 @@
+{
+  "corpus_info": {
+    "name": "Agent/大模型应用岗真实面经过渡语料",
+    "purpose": "与《Agent岗位JD过渡语料》配套：用公开真实面经的问题清单替代'等用户提供面经'的悬置依赖，供 RAG 面经入库、出题官贴题度校准与画像层'面经结构定怎么问'参照。用户自有真实面经仍优先。",
+    "collected_at": "2026-11-26",
+    "note": "条目为公开面经的结构化摘录，仅收录问题清单与考点归类，不搬运原文答案；全部保留来源链接，版权归原作者与发帖人。问题按原帖顺序归组，个别口语化表述有轻度压缩。",
+    "suggested_metadata_schema": {
+      "company_role": "公司与岗位",
+      "stage": "intern_daily=日常实习 / intern_summer=暑期实习 / reference=汇总类参照",
+      "question_groups": "考点分组的问题清单（出题官'怎么问'参照）",
+      "insights": "该场面试的观察结论",
+      "source_url": "来源"
+    }
+  },
+  "entries": [
+    {
+      "id": "iv_001_bytedance_agent_daily_intern",
+      "company_role": "字节跳动 · Agent 开发后端 日常实习一面",
+      "stage": "intern_daily",
+      "interview_date": "2026-09-23",
+      "question_groups": [
+        {"category": "项目深挖/框架选型", "questions": ["整体介绍项目，为什么选 LangGraph？工作流是怎样的？", "这个项目和上一个项目除了技术栈不同，还有什么本质区别？", "项目里遇到的最大困难是什么，怎么解决？", "做这个项目最大的收获是什么？"]},
+        {"category": "评测体系", "questions": ["评测数据集是怎么构造的？", "数据主要由 AI 生成，如何保证数据集质量和覆盖度？", "如何保证 Agent 能在这些数据上更好地回答问题？", "评测体系里有很多指标，哪个指标最能衡量系统是否达成目标？"]},
+        {"category": "RAG/检索", "questions": ["用户问题口语化、有错别字或意图不明确时如何处理？", "知识库如何构建？Markdown、TXT、PDF 分别怎么切块？", "为什么同时使用 BM25 和向量检索？两者各自适合什么问题？", "两路召回结果如何融合？RRF 的原理是什么？为什么不直接融合原始分数？", "粗排后为什么还要用 Cross-Encoder 重排？为什么比向量相似度更准确？", "直接用预训练 Cross-Encoder，训练目标和业务场景不一致，如何保证效果？", "简历里写了多种检索方式，分别是什么，为什么需要这么多种？"]}
+      ],
+      "insights": "全程围绕简历项目逐层下钻'为什么这么选、怎么证明有效'，不大范围考八股；手撕一道偏简单贪心题。",
+      "source_url": "https://www.nowcoder.com/discuss/932295617999622144"
+    },
+    {
+      "id": "iv_002_alibaba_aiapp_intern",
+      "company_role": "阿里 · AI 应用开发 实习一面",
+      "stage": "intern_daily",
+      "interview_date": "2026-10-30",
+      "question_groups": [
+        {"category": "Agent 工程化", "questions": ["Agent loop 里模型连续调用工具、重试和反思，如何避免死循环与状态污染？（最大步数、action fingerprint、工具结果标准化、显式状态管理、trace id）", "多个 Agent 工具的参数、超时、重试和权限不同，怎么设计统一执行框架？（schema 层/execution 层分离；副作用工具不能简单重试，需幂等键）", "Agent 上线后延迟和 Token 成本突增，怎么排查优化？（按 span 拆延迟看 P95/P99；历史摘要、工具动态选择、返回裁剪）"]},
+        {"category": "记忆系统", "questions": ["长期记忆模块怎么从需求做到上线？", "记忆选型为什么 Milvus+mem0？对比 pgvector/Redis Vector/Elasticsearch 等方案", "长期记忆随时间增长，怎么解决重复、过期和冲突？（写入前判断长期价值、近邻去重、时间衰减、周期性压缩成 semantic memory）"]},
+        {"category": "RAG 与向量检索", "questions": ["Milvus 索引类型及如何构建（FLAT/IVF 系列/HNSW，规模与延迟权衡）", "线上'检索内容正确但最终回答错误'怎么定位？（查实际 prompt、rerank 排名变化、上下文截断、chunk 冲突、固定上下文复测、全链路 tracing）", "RAG 评测怎么做的？（检索层 Recall@K/MRR/NDCG；生成层 correctness/faithfulness；规则+语义+LLM Judge+人工抽检结合；固定 regression dataset）", "向量召回+BM25+Reranker 三阶段怎么配合？（hybrid 融合/RRF、cross-encoder 只对候选重排、最终上下文不能太多防 lost-in-the-middle）", "评测数据集怎么构建？（来自真实业务分布、人工标注 evidence、hard case、dev/test 分离防污染、bad case 进回归集）"]},
+        {"category": "微调与手撕", "questions": ["SFT、LoRA、QLoRA 底层分别做了什么？（LoRA 低秩增量 W+BA、插在哪些层、QLoRA 4bit 量化）", "微调不能替代 RAG 的场景区分", "手撕：接雨水，并分析为什么双指针空间 O(1)"]}
+      ],
+      "insights": "生产工程化问题密度高：死循环熔断、工具执行框架、记忆生命周期、评测集防污染均被追问到方案级。",
+      "source_url": "https://m.nowcoder.com/discuss/945984162802995200"
+    },
+    {
+      "id": "iv_003_sensetime_llm_app",
+      "company_role": "商汤 · 大模型算法应用 实习（已 offer）",
+      "stage": "intern_summer",
+      "interview_date": "2026-07（发帖 2026-07-18）",
+      "question_groups": [
+        {"category": "一面·基础+简历深挖", "questions": ["LoRA 原理、常见超参、一般加在 Transformer 哪些模块", "Self-Attention 公式，Q/K/V 分别是什么", "PPO/RLHF 里 Actor、Critic、Reward Model、Reference Model 各做什么，为什么 KL 约束", "分布式训练，常见模型并行方式，ZeRO-1/2/3 区别", "RAG 原理、向量数据库、相似度计算、chunk 切片策略", "Git / AI Coding / Python 基础", "基础手撕"]},
+        {"category": "二面·多 Agent 系统设计", "questions": ["固定'感知-推理-校验'流程和动态多 Agent 最大区别是什么？", "拆成感知/推理/校验 Agent 后哪些能并行、哪些要顺序、什么时候需要反向通信？", "校验 Agent 和推理 Agent 结论冲突怎么处理？", "多模型如何动态路由（按任务特征、成本、延迟、效果选模型）？", "所有模型超时或故障时怎么兜底？什么时候规则引擎、什么时候人工，恢复后怎么回切？", "能不能让系统自动发现问题、尝试策略、验证效果并自动生效和回滚？", "开放设计题：智能家庭安防管家（事件识别、流程路由、多传感器时效不同的渐进式响应、自然语言配置规则）", "工作是否一定要涉及后训练，能否接受 Agent 工程、Prompt、RAG、Workflow、评估体系"]}
+      ],
+      "insights": "一面偏基础八股+简历深挖，二面是开放系统设计；反问确认岗位实际业务偏大模型应用落地、RAG、Agent 框架和知识问答产品。",
+      "source_url": "https://www.nowcoder.com/feed/main/detail/2762070c2c52472da06bf9ee59518d79"
+    },
+    {
+      "id": "iv_004_yaowang_agent_dev",
+      "company_role": "遥望科技 · Agent 开发",
+      "stage": "intern_daily",
+      "interview_date": "2026-07（发帖 07-07）",
+      "question_groups": [
+        {"category": "框架与工具", "questions": ["会哪些编程语言、掌握程度、会哪些 Agent 开发框架？", "LangChain 和 LangGraph 的区别？新版本 LangChain 为什么底层使用 LangGraph？", "使用过哪些 Vibe Coding 工具，怎么使用？", "为什么需要单独构建 Agent Tools 服务？", "为什么将 Tools 注册到 Nacos 上，而不是使用 MCP 这种形式？", "工具的自动注入是怎么实现的，有什么意义？"]},
+        {"category": "Agent 架构认知", "questions": ["讲一下 Agent 自动建单流程？建单前的 NLP 处理怎么做的？", "主 Agent 和自动建单 Agent（子）怎么做协调？", "Agent 和基模的本质区别？"]}
+      ],
+      "insights": "工程向岗位：框架底层原理（LangChain 为何改用 LangGraph）、工具服务化与主子 Agent 协调是核心考点。",
+      "source_url": "https://www.nowcoder.com/discuss/884757673818759168"
+    },
+    {
+      "id": "iv_005_anruan_aiapp_intern",
+      "company_role": "安软 · AI 应用开发实习生",
+      "stage": "intern_daily",
+      "interview_date": "2026-07-25",
+      "question_groups": [
+        {"category": "AI Coding 与模型选型", "questions": ["怎样理解 AI Coding？能替代开发者哪些工作、不能替代哪些？", "项目中哪些代码由 AI 辅助生成，哪些自己设计或手写？", "模型选型时如何权衡能力、稳定性和成本？", "Coding Agent 开发复杂功能时，上下文过长或产生幻觉，怎样把任务拉回正确方向？", "为什么自研轻量 Agent，而不是直接使用成熟框架？"]},
+        {"category": "Agent 架构与记忆", "questions": ["项目如何统一接入三类模型后端？新增一个后端要改哪些位置？", "工具如何注册？参数、权限和作用范围如何描述？", "三层 Memory 分别保存什么？哪些必须长期保留、哪些可摘要或淘汰？", "文档读取结果如何渐进式披露，避免上下文快速膨胀？"]},
+        {"category": "RAG 评测", "questions": ["RAG 评测集怎样构造？多少文档和问题？哪些人工标注、哪些模型生成？", "接近 100% 的命中率是否可信？是数据量小、针对性优化还是过拟合？", "公开技术文档可能已进入预训练数据，这会怎样影响评测？", "要提高结论可信度，应使用怎样的私有或未见数据集？"]},
+        {"category": "后端基础", "questions": ["Redis RDB/AOF、单线程为何快、IO 多路复用、select/poll/epoll 区别", "慢 SQL 排查、何时需要分库分表、拆分维度与引入的成本"]}
+      ],
+      "insights": "28 分钟短面试但覆盖面广；'RAG 高命中率是否可信'（过拟合/预训练污染）是评测环节的标志性追问。",
+      "source_url": "https://www.nowcoder.com/feed/main/detail/40920533fad14136bff01c3928c7e953"
+    },
+    {
+      "id": "iv_006_taobao_shangou_final",
+      "company_role": "淘宝闪购 · 暑期实习开发岗终面（已 OC）",
+      "stage": "intern_summer",
+      "interview_date": "2026-05（复盘发布 2026-05-04）",
+      "question_groups": [
+        {"category": "RAG 主线", "questions": ["为什么想到做 RAG 项目？（考察从真实问题出发，而非技术堆砌）", "embedding 到底在干什么、相似度怎么算", "系统准确率怎么看、RAG 怎么调优、prompt 怎么调、怎么防注入"]}
+      ],
+      "insights": "27 题覆盖四条主线：RAG 与检索理解、工程稳定性（上传合并失败/断点续传/权限过滤时机）、AI Coding 与 Agent 真实认知、业务理解与协作意识；终面拉开差距的是'想没想透'与业务感知。",
+      "source_url": "https://mcp.csdn.net/6a2d5de2662f9a54cb7e598a.html"
+    }
+  ],
+  "reference_collections": [
+    {
+      "name": "2026大厂大模型/Agent面试题汇总（CSDN，2026-06）",
+      "note": "多渠道面经汇总：字节深挖 ReAct 细节、RLHF 三阶段、工具调用死循环处理；腾讯考 Workflow vs Agent、MCP/A2A、记忆系统；阿里必问三层架构画图与落地瓶颈；小米 RAG 三连问（embedding 结构/维度、LayerNorm 归一化维度、为何除以√dk）、RAG 知识库文档增量更新（hash 检测变更、先删后增、chunk 边界追问）；手撕以 LeetCode Medium 为主，硬核题含 numpy 手写 MHA、手写位置编码。",
+      "source_url": "https://blog.csdn.net/weixin_44151034/article/details/161729146"
+    },
+    {
+      "name": "2026 大厂 AI Agent 高频面试题 Top50（CSDN，2026-08）",
+      "note": "按主题整理 50 道高频题+追问陷阱，七类：LLM 底层、Agent 核心架构、Tool Calling 与 MCP、RAG、记忆与上下文、多 Agent 设计、安全治理与生产部署；强调'没有 baseline 的指标毫无意义'。",
+      "source_url": "https://agent.csdn.net/6a86f7a410ee7a33f29d3ac7.html"
+    },
+    {
+      "name": "GitHub: Zchary1106/agent-interview-hub",
+      "note": "面经索引仓库：牛客 24 条、小红书 13 条、GitHub 14 条题库；2026-10 批次含 156 道主题练习+63 条来源；收录 LLM-Agent-Interview-Guide（300+ Q&A）等资源清单。可持续跟进新批次。",
+      "source_url": "https://github.com/Zchary1106/agent-interview-hub"
+    },
+    {
+      "name": "GitHub: fengting124/local-life-engineering-lab · 面试高频题库-后端Agent",
+      "note": "把面经高频问题映射到具体项目的代码与答题套路；高频趋势：面试不只问'用了什么技术'，而是连续追问'为什么这么设计、失败了怎么办、怎么验证'。",
+      "source_url": "https://github.com/fengting124/local-life-engineering-lab/blob/main/docs/05-interview/%E9%9D%A2%E8%AF%95%E9%AB%98%E9%A2%91%E9%A2%98%E5%BA%93-%E5%90%8E%E7%AB%AF-Agent.md"
+    }
+  ],
+  "high_frequency_conclusions": [
+    "RAG / Agent / 微调几乎必问（多家面经汇总口径：10 家约 8 家问 RAG/Agent）。",
+    "项目深挖是主轴：沿每个技术选型追问'为什么这么选、失败了怎么办、怎么证明有效'，bad case 与消融对比是标配追问。",
+    "评测环节标志性追问：评测集怎么构造、多少条、分布如何、有没有 baseline、高命中率是否可信（过拟合/预训练污染）、test set 防污染。",
+    "Agent 工程化新高频：死循环熔断（最大步数+action fingerprint）、工具结果标准化、副作用工具幂等、trace id 全链路、token 成本控制。",
+    "手撕以 LeetCode Medium 为主（DP 常客），偶有 numpy 手写 MHA/位置编码等硬核题；算法题重思路，约半数 Easy。",
+    "对用户 v1 的直接映射：hybrid 检索+RRF+重排、评测两层口径、chunk 策略与增量更新、LangChain vs LangGraph 底层区别均在真实面经中反复出现——v1 的技术决策本身就是面试素材。"
+  ]
+}
