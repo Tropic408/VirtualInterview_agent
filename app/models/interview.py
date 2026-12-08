@@ -8,7 +8,7 @@
 """
 from datetime import datetime
 
-from sqlalchemy import String, Text, DateTime, func, ForeignKey, SmallInteger
+from sqlalchemy import String, Text, DateTime, func, ForeignKey, Integer, SmallInteger
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
@@ -145,6 +145,24 @@ class Project(Base):
     fingerprint: Mapped[str] = mapped_column(String(64), index=True)   # sha256 十六进制
     summary: Mapped[str] = mapped_column(Text)
     evidence_json: Mapped[str | None] = mapped_column(Text)            # 画像层读这个
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class Resume(Base):
+    """简历原文。v1 只存不用：简历评判整条链路在二期（文档 :124），
+    存原文是为了二期做评判时不用让用户重传。
+
+    只存解析后的纯文本，不存原始文件：PDF/Word 二进制入库既占空间，
+    又需要额外处理下载与鉴权，而二期做评判要的也只是文本。
+    """
+
+    __tablename__ = "resumes"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    filename: Mapped[str] = mapped_column(String(255))
+    text: Mapped[str] = mapped_column(Text)
+    # 用 Integer 不用 SmallInteger：SmallInteger 上限 32767，长简历会溢出
+    char_count: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 

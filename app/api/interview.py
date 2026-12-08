@@ -3,12 +3,15 @@
 这一层是薄壳：只管参数校验、错误码映射、把 state 摘成前端需要的字段。
 业务逻辑全在 app/services/interview.py。
 """
+import json
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.db import get_session
 from app.graph.state import MAX_QUESTIONS
+from app.models.interview import Interview
 from app.services import interview as svc
 from app.services.llm import LLMError
 
@@ -68,7 +71,10 @@ async def start(
     except LLMError as e:             # 模型挂了
         raise HTTPException(502, f"模型调用失败：{e}")
 
-    return {"session_id": state["session_id"], **_payload(state)}
+    # 画像只影响首问，所以只在 start 的响应里带一次；answer/detail 不带，避免重复噪音
+    row = db.get(Interview, state["session_id"])
+    profile = json.loads(row.profile_json) if row and row.profile_json else None
+    return {"session_id": state["session_id"], **_payload(state), "profile": profile}
 
 
 @router.post("/{session_id}/answer")

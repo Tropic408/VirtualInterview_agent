@@ -26,6 +26,7 @@ import httpx
 from app.graph.build import build_answer_graph, build_start_graph
 from app.graph.state import MAX_DEPTH, MAX_QUESTIONS
 from app.models.interview import Answer, Interview, Project, Question
+from app.services.profile import build_profile, render_profile
 
 
 # ---------------- state 与 DB 的互转 ----------------
@@ -154,17 +155,23 @@ async def start(
     库里不会留下一个「有会话没题目」的空壳。
     """
     summary = profile_summary
+    profile_json: str | None = None
     if project_id and not summary:
         proj = db.get(Project, project_id)
         if proj is None:
             raise LookupError(f"project 不存在：{project_id}")
-        summary = proj.summary
+        # 拿了项目就顺手把画像做出来：一次确定性计算，比每轮都重算便宜，
+        # 也保证同一次会话里出题官看到的画像始终一致
+        profile = build_profile(proj.summary, proj.evidence_json or "")
+        profile_json = profile.to_json()
+        summary = render_profile(profile)
 
     session = Interview(
         id=str(uuid.uuid4()),
         position=position,
         status="active",
         project_id=project_id,
+        profile_json=profile_json,
     )
     db.add(session)
     db.flush()
