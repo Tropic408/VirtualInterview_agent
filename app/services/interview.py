@@ -25,7 +25,7 @@ import httpx
 
 from app.graph.build import build_answer_graph, build_start_graph
 from app.graph.state import MAX_DEPTH, MAX_QUESTIONS
-from app.models.interview import Answer, Interview, Project, Question
+from app.models.interview import Answer, ExperienceItem, Interview, Project, Question
 from app.services.profile import build_profile, render_profile
 
 
@@ -141,6 +141,31 @@ def _persist_answer(
 
 # ---------------- 对外流程 ----------------
 
+def _load_experience(db: Session, limit: int = 30) -> list[dict]:
+    """把面经记录翻成出题官认的形状。
+
+    文档 :141 定的是 v1「整批传入」——按覆盖缺口挑选留到 v3，所以这里不做
+    相关性筛选，表里有几条就给几条（当前 15 条，prompt 也就多几 KB）。
+
+    tags_json 里混着 intent / tags / source 三类信息，必须拆开传：
+    整段塞进去，模型会把 source（文件名）当成考察维度。
+    """
+    records: list[dict] = []
+    for row in db.scalars(select(ExperienceItem).limit(limit)).all():
+        try:
+            meta = json.loads(row.tags_json) if row.tags_json else {}
+        except json.JSONDecodeError:      # 手工改过的脏数据不该让开场 500
+            meta = {}
+        records.append({
+            "dimension": row.dimension,
+            "question": row.raw_text,
+            "intent": meta.get("intent", ""),
+            "followup": row.followup_template or "",
+            "tags": meta.get("tags", []),
+        })
+    return records
+
+
 async def start(
     db: Session,
     http: httpx.AsyncClient,
@@ -181,6 +206,7 @@ async def start(
         "position": position,
         "profile_summary": summary or "",
         "max_depth": MAX_DEPTH,
+        "experience_records": _load_experience(db),
     }
 
     try:
