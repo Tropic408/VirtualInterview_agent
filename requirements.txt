@@ -1,0 +1,25 @@
+# VirtualInterview 运行时依赖
+# 版本取自当前 .venv 实测环境（Python 3.13），按直接依赖钉死；
+# 传递依赖（langchain-core、starlette、pydantic-core 等）交由 pip 解析。
+
+# --- Web 框架与服务器 ---
+fastapi==0.162.2
+uvicorn==0.54.0
+
+# --- 数据层 ---
+SQLAlchemy==2.1.8
+PyMySQL==1.2.4          # MySQL 驱动，DSN 里写成 mysql+pymysql://
+redis==8.1.0
+
+# --- 向量库与模型调用 ---
+qdrant-client==1.20.0
+httpx==0.28.1           # 百炼 OpenAI 兼容端点、Qdrant REST 都走它
+langgraph==1.2.22
+
+# --- 配置与数据校验 ---
+pydantic==2.14.3
+pydantic-settings==2.16.2
+
+# --- 文档解析 ---
+pypdf==7.0.1
+python-docx==1.2.0
