@@ -35,17 +35,23 @@ async def lifespan(app: FastAPI):
     await app.state.http_client.aclose()
     app.state.mysql_engine.dispose()
 
-app = FastAPI(title="rag_db",lifespan=lifespan)
+app = FastAPI(title="VirtualInterview API", lifespan=lifespan)
+
+# 集合名目前散在各调用处（ingest.py 的 "rag_kb"、indexer.ensure_collection 的默认值、
+# import_interview_experience.py 的两个常量），没有集中配置；这里列的是服务实际写入的两个。
+# 改集合名时这几处要一起改。
+APP_VERSION = "1.0.0"
+COLLECTIONS = ("rag_kb", "experience_kb")
 
 
 @app.get("/")
 async def root():
-    return {"message": "Hello World"}
-
-
-@app.get("/hello/{name}")
-async def say_hello(name: str):
-    return {"message": f"Hello {name}"}
+    """服务信息。只报静态事实，不探测依赖——探活是 /health 的职责。"""
+    return {
+        "service": app.title,
+        "version": APP_VERSION,
+        "collections": list(COLLECTIONS),
+    }
 
 
 app.include_router(health.router)

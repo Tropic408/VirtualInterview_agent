@@ -48,12 +48,10 @@ source/             项目文档、评分测试集、面经语料
 | 缓存 | Redis 8 |
 | 模型 | 阿里云百炼（DashScope OpenAI 兼容端点，默认 `qwen-plus` / `text-embedding-v4`） |
 
-依赖目前没有固化成 `requirements.txt`，按当前环境实测版本可直接装：
+依赖已固化在 `requirements.txt`（12 个直接依赖，钉死版本）：
 
 ```bash
-pip install fastapi "uvicorn[standard]" sqlalchemy pymysql redis qdrant-client \
-            httpx pydantic pydantic-settings langgraph langchain-core \
-            pypdf python-docx
+pip install -r requirements.txt
 ```
 
 ## 快速开始
