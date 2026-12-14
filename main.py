@@ -13,7 +13,7 @@ from app.api.interview import router as interview_router
 from app.api.resume import router as resume_router
 
 from app.core.config import settings
-from app.core.db import engine, init_models
+from app.core.db import engine
 
 
 @asynccontextmanager
@@ -25,8 +25,6 @@ async def lifespan(app: FastAPI):
     app.state.qdrant = AsyncQdrantClient(url=settings.qdrant_url, timeout=2)
     app.state.http_client = httpx.AsyncClient(timeout=httpx.Timeout(2.0))
     app.state.mysql_engine = engine
-    init_models()
-
     yield
 
     # 关闭：每个 client 用各自的异步关闭方法

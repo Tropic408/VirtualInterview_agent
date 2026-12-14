@@ -1,0 +1,11 @@
+.git
+.idea
+.venv
+venv
+__pycache__
+*.py[cod]
+.env
+.pytest_cache
+.coverage*
+htmlcov
+rag_kb_backup_*.json
