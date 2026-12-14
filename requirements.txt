@@ -5,6 +5,7 @@
 # --- Web 框架与服务器 ---
 fastapi==0.162.2
 uvicorn==0.54.0
+python-multipart==0.0.33  # UploadFile/Form 依赖，缺失会让 app 导入阶段直接抛 RuntimeError
 
 # --- 数据层 ---
 SQLAlchemy==2.1.8

@@ -1,0 +1,215 @@
+/* ============================================================
+   设计令牌（Design Tokens）
+   所有颜色都走语义变量：组件里不允许出现裸色值，
+   这样明暗主题切换只需要覆盖这一份变量表。
+   ============================================================ */
+
+:root {
+  color-scheme: light;
+
+  /* ---- 字体 ---- */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC",
+    "Source Han Sans SC", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", "Cascadia Mono", Menlo, Consolas,
+    "Liberation Mono", monospace;
+
+  /* ---- 字号（1rem = 16px） ---- */
+  --fs-2xs: 0.6875rem;  /* 11 */
+  --fs-xs: 0.75rem;     /* 12 */
+  --fs-sm: 0.8125rem;   /* 13 */
+  --fs-base: 0.875rem;  /* 14 —— 界面基准 */
+  --fs-md: 0.9375rem;   /* 15 */
+  --fs-lg: 1.0625rem;   /* 17 */
+  --fs-xl: 1.25rem;     /* 20 */
+  --fs-2xl: 1.625rem;   /* 26 */
+  --fs-3xl: 2.125rem;   /* 34 */
+
+  --lh-tight: 1.25;
+  --lh-snug: 1.4;
+  --lh-base: 1.6;
+  --lh-relaxed: 1.75;
+
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+
+  /* ---- 间距 ---- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-7: 32px;
+  --sp-8: 40px;
+  --sp-9: 56px;
+
+  /* ---- 圆角 ---- */
+  --r-xs: 4px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 22px;
+  --r-full: 999px;
+
+  /* ---- 中性色 ---- */
+  --bg: #f4f5f9;
+  --surface: #ffffff;
+  --surface-2: #f1f3f8;
+  --surface-3: #e8ebf2;
+  --surface-inset: #fafbfd;
+  --border: #e2e6ef;
+  --border-strong: #cdd3e0;
+
+  --text: #0d1321;
+  --text-2: #3b455c;
+  --text-muted: #6a7590;
+  --text-faint: #9aa3b8;
+  --text-on-brand: #ffffff;
+
+  /* ---- 品牌 ---- */
+  --brand: #4f46e5;
+  --brand-hover: #4338ca;
+  --brand-active: #3730a3;
+  --brand-soft: #eef1ff;
+  --brand-soft-border: #d6dbff;
+  --brand-text: #4338ca;
+
+  /* ---- 四个考察维度：各有一组 前景 / 底 / 描边 ---- */
+  --dim-correctness: #2563eb;
+  --dim-correctness-soft: #eff5ff;
+  --dim-correctness-border: #cfe0ff;
+
+  --dim-depth: #7c3aed;
+  --dim-depth-soft: #f5f2ff;
+  --dim-depth-border: #e0d5ff;
+
+  --dim-structure: #0d9488;
+  --dim-structure-soft: #eefcf9;
+  --dim-structure-border: #c5efe7;
+
+  --dim-expression: #d9730d;
+  --dim-expression-soft: #fff7ec;
+  --dim-expression-border: #ffe0bd;
+
+  /* ---- 分值语义：低分=红，中=琥珀，高=绿。始终配文字，不单靠颜色 ---- */
+  --score-low: #d92d20;
+  --score-low-soft: #fef3f2;
+  --score-low-border: #fecdca;
+
+  --score-mid: #b54708;
+  --score-mid-soft: #fffaeb;
+  --score-mid-border: #fedf89;
+
+  --score-high: #067647;
+  --score-high-soft: #ecfdf3;
+  --score-high-border: #abefc6;
+
+  /* ---- 状态 ---- */
+  --ok: #17b26a;
+  --ok-soft: #ecfdf3;
+  --warn: #dc6803;
+  --warn-soft: #fffaeb;
+  --danger: #d92d20;
+  --danger-soft: #fef3f2;
+  --info: #2563eb;
+  --info-soft: #eff5ff;
+
+  /* ---- 阴影 ---- */
+  --shadow-xs: 0 1px 2px rgba(13, 19, 33, 0.05);
+  --shadow-sm: 0 1px 3px rgba(13, 19, 33, 0.07), 0 1px 2px rgba(13, 19, 33, 0.04);
+  --shadow-md: 0 4px 12px rgba(13, 19, 33, 0.08), 0 1px 3px rgba(13, 19, 33, 0.05);
+  --shadow-lg: 0 16px 40px rgba(13, 19, 33, 0.14), 0 2px 8px rgba(13, 19, 33, 0.06);
+  --ring: 0 0 0 3px rgba(79, 70, 229, 0.22);
+
+  /* ---- 布局 ---- */
+  --sidebar-w: 248px;
+  --topbar-h: 64px;
+  --content-max: 1240px;
+
+  /* ---- 动效 ---- */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+
+  /* ---- 层级 ---- */
+  --z-sticky: 20;
+  --z-sidebar: 40;
+  --z-scrim: 45;
+  --z-modal: 60;
+  --z-toast: 80;
+}
+
+/* ============================================================
+   深色主题
+   ============================================================ */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0a0e1a;
+  --surface: #121728;
+  --surface-2: #181e33;
+  --surface-3: #212844;
+  --surface-inset: #0e1322;
+  --border: #252c47;
+  --border-strong: #364062;
+
+  --text: #e9edf8;
+  --text-2: #c2c9de;
+  --text-muted: #8b95b3;
+  --text-faint: #5f6a8a;
+  --text-on-brand: #ffffff;
+
+  --brand: #7b74ff;
+  --brand-hover: #908aff;
+  --brand-active: #6a62f5;
+  --brand-soft: #1c1f47;
+  --brand-soft-border: #2f3270;
+  --brand-text: #a9a4ff;
+
+  --dim-correctness: #6aa5ff;
+  --dim-correctness-soft: #13203c;
+  --dim-correctness-border: #233a6b;
+
+  --dim-depth: #a78bfa;
+  --dim-depth-soft: #1d1a3d;
+  --dim-depth-border: #352e6b;
+
+  --dim-structure: #3fb8a8;
+  --dim-structure-soft: #10282a;
+  --dim-structure-border: #1c4a49;
+
+  --dim-expression: #f0a04b;
+  --dim-expression-soft: #2a1f12;
+  --dim-expression-border: #4d3517;
+
+  --score-low: #f87171;
+  --score-low-soft: #2b1517;
+  --score-low-border: #5a2326;
+
+  --score-mid: #fdb022;
+  --score-mid-soft: #2a1f0c;
+  --score-mid-border: #57401a;
+
+  --score-high: #4ade80;
+  --score-high-soft: #0f291d;
+  --score-high-border: #1d5238;
+
+  --ok: #3ddc97;
+  --ok-soft: #0f291d;
+  --warn: #fdb022;
+  --warn-soft: #2a1f0c;
+  --danger: #f87171;
+  --danger-soft: #2b1517;
+  --info: #6aa5ff;
+  --info-soft: #13203c;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.4);
+  --ring: 0 0 0 3px rgba(123, 116, 255, 0.32);
+}

@@ -1,7 +1,10 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import httpx
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from qdrant_client import AsyncQdrantClient
 import redis.asyncio as aioredis
 
@@ -34,6 +37,21 @@ async def lifespan(app: FastAPI):
     app.state.mysql_engine.dispose()
 
 app = FastAPI(title="VirtualInterview API", lifespan=lifespan)
+
+# 前端是纯静态文件（frontend/），挂在 /ui 下与 API 同源：
+# 同源就不需要 CORS，浏览器直接打开 http://127.0.0.1:8000/ui/ 即可。
+# 下面的 CORS 只为「前端单独起在别的端口」的开发方式兜底，只放行本机回环地址。
+FRONTEND_DIR = Path(__file__).parent / "frontend"
+if FRONTEND_DIR.is_dir():
+    app.mount("/ui", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="ui")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$",
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # 集合名目前散在各调用处（ingest.py 的 "rag_kb"、indexer.ensure_collection 的默认值、
 # import_interview_experience.py 的两个常量），没有集中配置；这里列的是服务实际写入的两个。

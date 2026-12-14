@@ -16,7 +16,7 @@
 
 **不做（二期）**
 
-简历评判链路、Vue 前端、岗位×维度×深度的标签体系、ES 混合检索。
+简历评判链路、岗位×维度×深度的标签体系、ES 混合检索。
 
 ## 架构
 
@@ -31,6 +31,7 @@ app/models/         SQLAlchemy 模型（MySQL）
 migrations/         Alembic 迁移脚本（versions/ 下按 revision 顺序执行）
 compose.yaml        本地依赖编排：MySQL / Redis / Qdrant / API
 Dockerfile          API 镜像（python:3.13-slim）
+frontend/           静态前端（零构建，API 挂在 /ui 下）
 source/             项目文档、评分测试集、面经语料
 ```
 
@@ -77,6 +78,16 @@ pip install -r requirements.txt
 | `APP_ENV` | 否 | `dev` | 运行环境标识 |
 
 `docker compose` 会把 `MYSQL_DSN`、`REDIS_URL`、`QDRANT_URL` 覆盖成容器内服务名（`mysql` / `redis` / `qdrant`），所以 `.env` 里填 `localhost` 也不会影响容器内互通；同一份 `.env` 可以既跑容器又跑本机直连。
+
+## 前端
+
+`frontend/` 是零构建的静态页面（原生 ES Module + CSS，不引框架、不依赖 CDN），由 API 直接挂在 `/ui` 下——同源调用，不需要配 CORS。
+
+- 后端起好后打开 `http://127.0.0.1:8000/ui/`
+- 也可以单独起静态服务：`python -m http.server 8765 --directory frontend`，再在页面左下角「连接设置」里把后端地址改成 `http://127.0.0.1:8000`（`main.py` 里为此加了一条只放行本机回环地址的 CORS）
+- 打开 `.../?mock=1` 进入演示模式：不连后端也能把整条流程走一遍，字段与状态机照着真实接口实现，但题目与分数是内置模拟的
+
+页面覆盖全部端点：项目上传、知识库问答、面试开场 / 作答 / 断线恢复、简历存档、依赖探针。历史会话与项目 id 记在浏览器 localStorage 里（后端没有列表端点），换浏览器时凭 `session_id` 手动恢复。
 
 ## 本地部署
 

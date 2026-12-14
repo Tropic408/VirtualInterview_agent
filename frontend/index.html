@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="VirtualInterview · 基于 LangGraph 的模拟面试系统前端">
+  <title>VirtualInterview · 模拟面试间</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Cpath d='M9 11h14M9 16h10M9 21h6' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/css/tokens.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/layout.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="stylesheet" href="assets/css/views.css">
+  <script>
+    // 主题先于首帧落地，避免闪白。存储不可用（隐私模式 / file://）时静默回退到系统偏好。
+    (function () {
+      try {
+        var saved = localStorage.getItem('vi.theme');
+        var theme = saved === 'dark' || saved === 'light'
+          ? saved
+          : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) { /* 保持默认 light */ }
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#view">跳到主内容</a>
+
+  <div class="app" id="app">
+    <!-- 侧边导航：静态写死，脚本只改选中态与徽标，避免路由切换时导航重建闪烁 -->
+    <aside class="sidebar" id="sidebar" aria-label="主导航">
+      <div class="brand">
+        <span class="brand__mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M9 11h14M9 16h10M9 21h6" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>
+        </span>
+        <span class="brand__text">
+          <strong>VirtualInterview</strong>
+          <small>模拟面试间</small>
+        </span>
+      </div>
+
+      <nav class="nav" id="nav">
+        <a class="nav__item" href="#/home" data-route="home">
+          <span class="nav__icon" data-icon="home"></span>
+          <span class="nav__label">工作台</span>
+        </a>
+        <a class="nav__item" href="#/project" data-route="project">
+          <span class="nav__icon" data-icon="upload"></span>
+          <span class="nav__label">项目库</span>
+          <span class="nav__badge" data-badge="projects" hidden></span>
+        </a>
+        <a class="nav__item" href="#/interview" data-route="interview">
+          <span class="nav__icon" data-icon="message"></span>
+          <span class="nav__label">面试间</span>
+          <span class="nav__badge" data-badge="sessions" hidden></span>
+        </a>
+        <a class="nav__item" href="#/knowledge" data-route="knowledge">
+          <span class="nav__icon" data-icon="book"></span>
+          <span class="nav__label">知识库</span>
+        </a>
+        <a class="nav__item" href="#/resume" data-route="resume">
+          <span class="nav__icon" data-icon="file"></span>
+          <span class="nav__label">简历存档</span>
+        </a>
+      </nav>
+
+      <div class="sidebar__footer">
+        <button class="conn" id="connBtn" type="button" title="点击查看依赖探针详情">
+          <span class="conn__dot" data-state="unknown"></span>
+          <span class="conn__text">
+            <strong id="connTitle">正在连接服务…</strong>
+            <small id="connSub">—</small>
+          </span>
+        </button>
+        <div class="sidebar__tools">
+          <button class="icon-btn" id="themeBtn" type="button" aria-label="切换主题" title="切换明暗主题"></button>
+          <button class="icon-btn" id="settingsBtn" type="button" aria-label="设置" title="连接设置"></button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar">
+        <div class="topbar__left">
+          <button class="icon-btn topbar__menu" id="menuBtn" type="button" aria-label="打开导航"></button>
+          <div class="topbar__titles">
+            <h1 id="pageTitle">工作台</h1>
+            <p id="pageSub"></p>
+          </div>
+        </div>
+        <div class="topbar__right" id="pageActions"></div>
+      </header>
+
+      <main class="view" id="view" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <!-- 移动端底部导航 -->
+  <nav class="tabbar" id="tabbar" aria-label="移动端导航">
+    <a class="tabbar__item" href="#/home" data-route="home"><span data-icon="home"></span><em>工作台</em></a>
+    <a class="tabbar__item" href="#/project" data-route="project"><span data-icon="upload"></span><em>项目</em></a>
+    <a class="tabbar__item" href="#/interview" data-route="interview"><span data-icon="message"></span><em>面试</em></a>
+    <a class="tabbar__item" href="#/knowledge" data-route="knowledge"><span data-icon="book"></span><em>知识库</em></a>
+    <a class="tabbar__item" href="#/resume" data-route="resume"><span data-icon="file"></span><em>简历</em></a>
+  </nav>
+
+  <div class="scrim" id="scrim" hidden></div>
+  <div class="toast-root" id="toastRoot" role="status" aria-live="polite"></div>
+  <div class="modal-root" id="modalRoot"></div>
+
+  <script type="module" src="assets/js/main.js"></script>
+  <noscript>
+    <div style="padding:32px;font-family:system-ui,sans-serif">本页面需要启用 JavaScript。</div>
+  </noscript>
+</body>
+</html>
