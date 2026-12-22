@@ -5,7 +5,7 @@ import {
   h, icon, iconSvg, emptyState, badge, toast, alertBox, formatTime, formatBytes,
 } from '../dom.js';
 import { api, errorMessage } from '../api.js';
-import { addProject, getState, removeSession, subscribe, upsertSession } from '../store.js';
+import { addProject, getState, subscribe, upsertSession } from '../store.js';
 import { dropzone, sectionTitle } from './shared.js';
 
 const POSITION_PRESETS = [
@@ -281,13 +281,6 @@ export function renderInterview(ctx) {
           h('div', { class: 'list__aside' },
             h('span', { class: 'text-xs text-muted nowrap', text: `${s.asked ?? 0}/${s.max ?? 6}` }),
             badge(s.status === 'completed' ? '已完成' : '进行中', s.status === 'completed' ? 'ok' : 'brand', { dot: true }),
-            h('button', {
-              class: 'icon-btn',
-              type: 'button',
-              title: '从本地列表移除（服务端记录仍在）',
-              'aria-label': '从本地列表移除',
-              onclick: () => { removeSession(s.id); toast('已从本地列表移除', { type: 'info', timeout: 1800 }); },
-            }, icon('trash', 15)),
           ),
         );
       }),

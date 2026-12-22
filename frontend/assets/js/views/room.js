@@ -13,10 +13,10 @@ import {
 } from '../dom.js';
 import { api, errorMessage } from '../api.js';
 import {
-  getDraft, getQuestionMeta, getRichScore, getState, saveQuestionMeta, saveRichScore, setDraft, upsertSession,
+  getDraft, getQuestionDim, getRichScore, getState, saveQuestionDim, saveRichScore, setDraft, upsertSession,
 } from '../store.js';
 import {
-  DIMENSIONS, SOURCE_LABEL, aggregateDimensions, dimStats, kvList, scoreWord,
+  DIMENSIONS, aggregateDimensions, dimStats, kvList, scoreWord,
 } from './shared.js';
 
 /* ============================================================
@@ -25,9 +25,8 @@ import {
 
 function askMessage(row, sessionId, { isCurrent = false } = {}) {
   const depth = row.depth || 0;
-  const meta = getQuestionMeta(sessionId, row.seq, depth);
-  const dim = row.dimension || meta?.dimension || '';
-  const source = row.source || meta?.source;
+  // history 里没有 dimension，只有当前题带；本地按 (seq, depth) 补一份
+  const dim = row.dimension || getQuestionDim(sessionId, row.seq, depth);
 
   return h('div', { class: 'msg msg--ask dim', 'data-dim': dim, 'data-depth': String(depth) },
     h('div', { class: 'avatar avatar--bot', html: iconSvg('cpu', 16) }),
@@ -37,7 +36,6 @@ function askMessage(row, sessionId, { isCurrent = false } = {}) {
         dimChip(dim || '未标注'),
         depth > 0 ? badge(`追问 · 第 ${depth} 层`, 'brand') : badge('首问'),
         isCurrent ? badge('待作答', 'warn', { dot: true }) : null,
-        source ? h('span', { class: 'ask__source' }, icon('quote', 12), SOURCE_LABEL[source] || source) : null,
       ),
       h('p', { class: 'ask__text', text: row.question }),
       depth > 0 ? h('div', { class: 'ask__hint', text: '追问沿用父题的序号，只把层级加一 —— 答不上来可以直说，出题官会换角度。' }) : null,
@@ -281,9 +279,7 @@ export function renderRoom(ctx) {
       // 完整的 ScoreResult（含 evidence / on_topic）只在这一个响应里，先存下来
       saveRichScore(sessionId, question.seq ?? 1, question.depth ?? 0, res.score);
       if (res.question) {
-        saveQuestionMeta(sessionId, res.question.seq, res.question.depth ?? 0, {
-          dimension: res.question.dimension, source: res.question.source,
-        });
+        saveQuestionDim(sessionId, res.question.seq, res.question.depth ?? 0, res.question.dimension);
       }
       const session = getState().sessions.find((s) => s.id === sessionId);
       upsertSession({
@@ -338,7 +334,7 @@ export function renderRoom(ctx) {
     if (current && (!lastRow || lastRow.answer != null || lastRow.depth !== current.depth)) {
       rows.push({
         seq: current.seq, depth: current.depth, dimension: current.dimension,
-        question: current.text, source: current.source, answer: null, score: null,
+        question: current.text, answer: null, score: null,
       });
     }
 
@@ -375,11 +371,9 @@ export function renderRoom(ctx) {
     try {
       const data = await api.detail(sessionId, { signal: ctx.signal });
       detail = data;
-      // 当前题带着 dimension / source，history 里没有：趁现在补进本地缓存
+      // 当前题带着 dimension，history 里没有：趁现在补进本地缓存
       const cur = data.current_question;
-      if (cur) {
-        saveQuestionMeta(sessionId, cur.seq, cur.depth ?? 0, { dimension: cur.dimension, source: cur.source });
-      }
+      if (cur) saveQuestionDim(sessionId, cur.seq, cur.depth ?? 0, cur.dimension);
       const session = getState().sessions.find((s) => s.id === sessionId);
       upsertSession({
         id: sessionId,

@@ -1,3 +1,7 @@
+"""graph.nodes 单元测试。
+
+覆盖 plan/ask/score 节点、decide 决策函数的优先级与状态转换，以及 llm.chat_json 的重试与错误处理。
+"""
 import pytest
 
 from Schema.agent import DimensionScores, FollowUp, QuestionBatch, QuestionItem, ScoreResult
@@ -8,6 +12,7 @@ from app.services import llm
 
 
 def _questions(n=8):
+    """构造 n 道合法题目（四维轮换），用于 mock 模型返回值。"""
     dims = ["正确性", "深度", "条理", "表达"]
     return [
         QuestionItem(
@@ -21,12 +26,14 @@ def _questions(n=8):
 
 
 def _score(scores=None, on_topic=True):
+    """构造评分结果字典，默认四维 4 分且未跑题。"""
     if scores is None:
         scores = {"正确性": 4, "深度": 4, "条理": 4, "表达": 4}
     return {"scores": scores, "on_topic": on_topic}
 
 
 def _base_state(**overrides):
+    """构造 decide 所需的默认状态，可通过 overrides 覆盖字段。"""
     state = {
         "asked_count": 1,
         "current_depth": 0,
@@ -43,6 +50,7 @@ def _base_state(**overrides):
 
 @pytest.mark.asyncio
 async def test_plan_node_slices_questions_and_resets_state(monkeypatch):
+    """plan 节点截断到 MAX_QUESTIONS(6)，并重置游标、计数、追问深度和各开关。"""
     async def fake_chat_json(messages, *, schema, client, **kwargs):
         assert schema is QuestionBatch
         return QuestionBatch(questions=_questions(8))
@@ -63,6 +71,7 @@ async def test_plan_node_slices_questions_and_resets_state(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_ask_node_picks_first_then_next_then_finishes(monkeypatch):
+    """首问不调用模型：按 cursor 取题并更新计数；题目池耗尽则结束。"""
     async def fail_chat_json(*args, **kwargs):
         raise AssertionError("下一道首问不应调用模型")
 
@@ -96,6 +105,7 @@ async def test_ask_node_picks_first_then_next_then_finishes(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_ask_node_followup_inherits_dimension_and_increments_depth(monkeypatch):
+    """追问分支调用模型生成 FollowUp，继承维度/来源并记录 parent_id、depth、template_id。"""
     async def fake_chat_json(messages, *, schema, client, **kwargs):
         assert schema is FollowUp
         return FollowUp(
@@ -139,6 +149,7 @@ async def test_ask_node_followup_inherits_dimension_and_increments_depth(monkeyp
     ],
 )
 async def test_score_node_updates_streak(monkeypatch, scores, prev_streak, expected_streak):
+    """评分节点写入 current_score，均值 <=2 连续计数、>2 清零。"""
     async def fake_chat_json(messages, *, schema, client, **kwargs):
         assert schema is ScoreResult
         return ScoreResult(
@@ -159,11 +170,13 @@ async def test_score_node_updates_streak(monkeypatch, scores, prev_streak, expec
 
 
 def test_decide_finishes_at_max_questions():
+    """达到题量上限直接 finish。"""
     out = decide(_base_state(asked_count=MAX_QUESTIONS))
     assert out == {"next_action": "finish", "should_continue": False, "ended": True}
 
 
 def test_decide_redirects_off_topic_once():
+    """跑题第一次 redirect 并标记 redirect_used；已用过则 next，题目耗尽则 finish。"""
     out = decide(_base_state(current_score=_score(on_topic=False)))
     assert out == {
         "next_action": "redirect",
@@ -179,6 +192,7 @@ def test_decide_redirects_off_topic_once():
 
 
 def test_decide_switches_question_at_max_depth():
+    """追问深度达到 max_depth 时换下一题；没有下一题则 finish。"""
     out = decide(_base_state(current_depth=MAX_DEPTH))
     assert out == {"next_action": "next", "should_continue": True}
     out2 = decide(_base_state(current_depth=MAX_DEPTH, cursor=2))
@@ -186,6 +200,7 @@ def test_decide_switches_question_at_max_depth():
 
 
 def test_decide_downgrades_once_for_low_score():
+    """低分且未降级时 downgrade 一次；已降级则 next，无下一题 finish。"""
     low = _score({"正确性": 2, "深度": 2, "条理": 2, "表达": 2})
     out = decide(_base_state(current_score=low))
     assert out == {
@@ -200,11 +215,13 @@ def test_decide_downgrades_once_for_low_score():
 
 
 def test_decide_followups_for_normal_or_high_score():
+    """分数正常（均值 >2）时继续追问当前题。"""
     out = decide(_base_state(current_score=_score({"正确性": 3, "深度": 3, "条理": 3, "表达": 3})))
     assert out == {"next_action": "followup", "should_continue": True}
 
 
 def test_decide_priority_order():
+    """决策优先级：题量封顶 > 跑题纠正 > 追问深度上限 > 低分降级 > 默认追问。"""
     # 题量封顶优先于跑题
     out = decide(_base_state(asked_count=MAX_QUESTIONS, current_score=_score(on_topic=False)))
     assert out["next_action"] == "finish"
@@ -223,6 +240,7 @@ def test_decide_priority_order():
 
 @pytest.mark.asyncio
 async def test_chat_json_retries_after_validation_error(monkeypatch):
+    """chat_json 解析/校验失败时重试，并把错误输出与修复提示追加到下一轮消息。"""
     calls = []
 
     async def fake_request(client, base_url, payload, timeout):
@@ -254,6 +272,7 @@ async def test_chat_json_retries_after_validation_error(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_chat_json_raises_after_exhausting_retries(monkeypatch):
+    """超过 max_attempts 仍失败时抛 LLMError（消息含“校验失败”），调用次数等于上限。"""
     calls = []
 
     async def fake_request(client, base_url, payload, timeout):
@@ -273,6 +292,7 @@ async def test_chat_json_raises_after_exhausting_retries(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_chat_json_does_not_retry_http_errors(monkeypatch):
+    """HTTP 层错误（LLMError）不重试，只调用一次并原样抛出。"""
     calls = []
 
     async def fake_request(client, base_url, payload, timeout):
@@ -292,6 +312,7 @@ async def test_chat_json_does_not_retry_http_errors(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_chat_json_strips_code_fences(monkeypatch):
+    """模型返回 ```json 代码块包裹的 JSON 时先剥离围栏再解析。"""
     async def fake_request(client, base_url, payload, timeout):
         return '```json\n{"question_id":"Q1","depth":1,"text":"追问"}\n```'
 

@@ -8,7 +8,7 @@ import {
   h, icon, iconSvg, emptyState, badge, copyable, formatTime, toast, alertBox, formatBytes,
 } from '../dom.js';
 import { api, errorMessage } from '../api.js';
-import { addProject, getState, removeProject, subscribe } from '../store.js';
+import { addProject, getState, subscribe } from '../store.js';
 import { dropzone, sectionTitle } from './shared.js';
 
 const MAX_ZIP_MB = 200;
@@ -122,13 +122,6 @@ export function renderProject(ctx) {
           h('a', { class: 'btn btn--primary btn--sm', href: `#/interview?project=${encodeURIComponent(p.id)}` },
             icon('play', 14), '用它开一场面试'),
           copyable(p.id, `${p.id.slice(0, 12)}…`),
-          h('span', { class: 'spacer' }),
-          h('button', {
-            class: 'btn btn--ghost btn--sm',
-            type: 'button',
-            title: '只从本机列表移除，服务端数据不受影响',
-            onclick: () => { removeProject(p.id); toast('已从本地列表移除', { type: 'info', timeout: 2000 }); },
-          }, icon('trash', 14), '移除'),
         ),
       )),
     ));

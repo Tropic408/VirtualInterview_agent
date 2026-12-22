@@ -3,7 +3,7 @@
  */
 import { h, icon, iconSvg, toast, openModal, confirmDialog, alertBox, setChildren } from './dom.js';
 import { apiLabel, errorMessage, resolveBaseUrl } from './api.js';
-import { clearAll, getState, setBaseUrl, setMock, setTheme, subscribe } from './store.js';
+import { clearAll, getState, setBaseUrl, setTheme, subscribe } from './store.js';
 import { onHealth, refreshHealth, getHealth } from './health.js';
 import { createRouter, navGroup } from './router.js';
 import { probeList } from './views/shared.js';
@@ -90,13 +90,6 @@ function closeDrawer() {
 
 function syncConn(snap) {
   const dot = document.querySelector('.conn__dot');
-  // 演示模式下没有后端可连，不能显示成「服务正常」，否则会误导
-  if (getState().mock) {
-    dot.dataset.state = 'mock';
-    $('connTitle').textContent = '演示模式';
-    $('connSub').textContent = '内置模拟数据，未连接后端';
-    return;
-  }
   dot.dataset.state = snap.state;
   const title = {
     ok: '服务正常',
@@ -162,14 +155,6 @@ function openSettingsModal() {
   urlInput.addEventListener('input', updateHint);
   updateHint();
 
-  const mockToggle = h('input', { type: 'checkbox', checked: state.mock });
-  mockToggle.addEventListener('change', () => {
-    setMock(mockToggle.checked);
-    toast(mockToggle.checked ? '已切到演示数据' : '已切回真实后端', { type: 'info', timeout: 2000 });
-    refreshHealth();
-    renderRoute(router.current()); // 顶部的演示横幅要跟着出现/消失
-  });
-
   const modal = openModal({
     title: '连接设置',
     body: h('div', { class: 'settings' },
@@ -201,18 +186,8 @@ function openSettingsModal() {
       ),
 
       h('div', { class: 'settings__block' },
-        h('div', { class: 'settings__title', text: '演示模式' }),
-        h('label', { class: 'switch' },
-          mockToggle,
-          h('span', { class: 'switch__track' }),
-          h('span', { class: 'text-sm', text: '不连后端，用内置的模拟数据走完整流程' }),
-        ),
-        h('p', { class: 'text-xs text-muted', text: '模拟数据严格照着后端契约返回，状态机也用同一套阈值（6 题封顶、追问 3 层、均分 ≤ 2 降级）。用来看界面和交互，不代表真实模型水平。' }),
-      ),
-
-      h('div', { class: 'settings__block' },
         h('div', { class: 'settings__title', text: '本机数据' }),
-        h('p', { class: 'text-xs text-muted', text: '项目、会话 id、草稿与分数缓存都只存在浏览器里。清空不影响服务端数据。' }),
+        h('p', { class: 'text-xs text-muted', text: '项目、会话 id、草稿与分数缓存都只存在浏览器里——后端没有列表端点，所以这些只是本机索引。清空不影响服务端数据。' }),
         h('div', { class: 'row-wrap' },
           h('button', {
             class: 'btn btn--danger btn--sm',
@@ -295,17 +270,7 @@ function renderRoute(route) {
   };
 
   const node = render(ctx);
-  const mockBanner = getState().mock
-    ? h('div', { class: 'alert alert--warn', style: { marginBottom: 'var(--sp-4)' } },
-      h('span', { class: 'alert__icon', html: iconSvg('info', 18) }),
-      h('div', { class: 'alert__body' },
-        h('div', { class: 'alert__title', text: '演示模式：这里的数据是内置模拟的' }),
-        h('div', { text: '没有连接后端。流程、字段与状态机照着真实接口实现，但题目与分数不代表模型水平。' }),
-      ),
-      h('button', { class: 'btn btn--secondary btn--sm', type: 'button', onclick: openSettingsModal }, '连接后端'),
-    )
-    : null;
-  setChildren(viewEl, mockBanner, node);
+  setChildren(viewEl, node);
   viewEl.focus({ preventScroll: true });
 }
 
@@ -317,10 +282,6 @@ const router = createRouter({ onRoute: renderRoute });
 
 function boot() {
   hydrateIcons();
-
-  // 允许用 ?mock=1 直接进演示模式（发给别人看界面时最省事）
-  const params = new URLSearchParams(location.search);
-  if (params.get('mock') === '1' && !getState().mock) setMock(true);
 
   $('themeBtn').addEventListener('click', () => {
     const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
@@ -341,7 +302,7 @@ function boot() {
   subscribe(syncBadges);
   syncBadges();
   onHealth(syncConn);
-  // 切换演示模式 / 改后端地址时，侧栏指示也要立刻跟上
+  // 改后端地址时，侧栏指示也要立刻跟上
   subscribe(() => syncConn(getHealth()));
   refreshHealth();
 

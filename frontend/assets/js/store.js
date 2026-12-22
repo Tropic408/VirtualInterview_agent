@@ -10,12 +10,11 @@ const KEY = 'vi.store.v1';
 
 const DEFAULTS = {
   baseUrl: null,        // null 表示自动推断
-  mock: false,          // 无后端时的演示模式
   projects: [],         // [{id, name, summary, profile, cached, createdAt}]
   sessions: [],         // [{id, position, status, projectId, updatedAt, asked, max, createdAt}]
   drafts: {},           // sessionId -> 未提交的输入
   richScores: {},       // sessionId -> { "seq:depth": ScoreResult }
-  questionMeta: {},     // sessionId -> { "seq:depth": {dimension, source} }
+  questionDims: {},     // sessionId -> { "seq:depth": dimension }
   docs: [],             // 已入向量库的文档 [{id, name, chunks, createdAt}]
   resumes: [],          // 已存档的简历 [{id, name, charCount, preview, createdAt}]
   lastSessionId: null,
@@ -66,10 +65,6 @@ export function setBaseUrl(url) {
   commit({ ...state, baseUrl: url ? url.replace(/\/+$/, '') : null });
 }
 
-export function setMock(on) {
-  commit({ ...state, mock: !!on });
-}
-
 export function setTheme(theme) {
   try { localStorage.setItem('vi.theme', theme); } catch { /* 忽略 */ }
   document.documentElement.setAttribute('data-theme', theme);
@@ -79,10 +74,6 @@ export function setTheme(theme) {
 export function addProject(p) {
   const rest = state.projects.filter((x) => x.id !== p.id);
   commit({ ...state, projects: [{ ...p, createdAt: p.createdAt || new Date().toISOString() }, ...rest].slice(0, 30) });
-}
-
-export function removeProject(id) {
-  commit({ ...state, projects: state.projects.filter((p) => p.id !== id) });
 }
 
 export function getProject(id) {
@@ -103,24 +94,6 @@ export function upsertSession(s) {
     .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
     .slice(0, 50);
   commit({ ...state, sessions, lastSessionId: s.id });
-}
-
-export function removeSession(id) {
-  const sessions = state.sessions.filter((s) => s.id !== id);
-  const richScores = { ...state.richScores };
-  const questionMeta = { ...state.questionMeta };
-  const drafts = { ...state.drafts };
-  delete richScores[id];
-  delete questionMeta[id];
-  delete drafts[id];
-  commit({
-    ...state,
-    sessions,
-    richScores,
-    questionMeta,
-    drafts,
-    lastSessionId: state.lastSessionId === id ? (sessions[0]?.id || null) : state.lastSessionId,
-  });
 }
 
 export function getSession(id) {
@@ -158,21 +131,21 @@ export function getRichScore(sessionId, seq, depth) {
   return state.richScores[sessionId]?.[`${seq}:${depth}`] || null;
 }
 
-/* ---------- 题目元信息缓存 ----------
-   GET 详情的 history 只给 seq / depth / question / answer / score，没有 dimension 与 source；
-   而 start / answer 返回的当前题是带这两个字段的。这里按 (seq, depth) 补一份，
+/* ---------- 题目维度缓存 ----------
+   GET 详情的 history 只给 seq / depth / question / answer / score，没有 dimension；
+   而 start / answer / 详情里的当前题是带 dimension 的。这里按 (seq, depth) 补一份，
    刷新后追问链上的维度标签才不会掉。 */
-export function saveQuestionMeta(sessionId, seq, depth, meta) {
-  if (!sessionId || !meta) return;
+export function saveQuestionDim(sessionId, seq, depth, dimension) {
+  if (!sessionId || !dimension) return;
   const key = `${seq}:${depth}`;
-  const perSession = { ...(state.questionMeta[sessionId] || {}) };
-  if (perSession[key]?.dimension === meta.dimension && perSession[key]?.source === meta.source) return;
-  perSession[key] = { dimension: meta.dimension || '', source: meta.source || '' };
-  commit({ ...state, questionMeta: { ...state.questionMeta, [sessionId]: perSession } });
+  const perSession = { ...(state.questionDims[sessionId] || {}) };
+  if (perSession[key] === dimension) return;
+  perSession[key] = dimension;
+  commit({ ...state, questionDims: { ...state.questionDims, [sessionId]: perSession } });
 }
 
-export function getQuestionMeta(sessionId, seq, depth) {
-  return state.questionMeta[sessionId]?.[`${seq}:${depth}`] || null;
+export function getQuestionDim(sessionId, seq, depth) {
+  return state.questionDims[sessionId]?.[`${seq}:${depth}`] || '';
 }
 
 /* ---------- 文档与简历（后端没有列表端点，同样只在本地记） ---------- */
@@ -181,22 +154,14 @@ export function addDoc(doc) {
   commit({ ...state, docs: [{ ...doc, createdAt: doc.createdAt || new Date().toISOString() }, ...rest].slice(0, 50) });
 }
 
-export function removeDoc(id) {
-  commit({ ...state, docs: state.docs.filter((d) => d.id !== id) });
-}
-
 export function addResume(r) {
   const rest = state.resumes.filter((x) => x.id !== r.id);
   commit({ ...state, resumes: [{ ...r, createdAt: r.createdAt || new Date().toISOString() }, ...rest].slice(0, 20) });
 }
 
-export function removeResume(id) {
-  commit({ ...state, resumes: state.resumes.filter((x) => x.id !== id) });
-}
-
 /* ---------- 维护 ---------- */
 export function clearAll() {
-  commit({ ...DEFAULTS, baseUrl: state.baseUrl, mock: state.mock });
+  commit({ ...DEFAULTS, baseUrl: state.baseUrl });
 }
 
 export function exportJSON() {

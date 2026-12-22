@@ -5,7 +5,7 @@ import {
   h, icon, iconSvg, alertBox, emptyState, toast, formatBytes, formatTime, copyable,
 } from '../dom.js';
 import { api, errorMessage } from '../api.js';
-import { addResume, getState, removeResume, subscribe } from '../store.js';
+import { addResume, getState, subscribe } from '../store.js';
 import { dropzone, sectionTitle } from './shared.js';
 
 const MAX_MB = 10; // 与后端 MAX_RESUME_BYTES 一致
@@ -69,16 +69,7 @@ export function renderResume(ctx) {
               h('div', { class: 'text-xs text-muted', text: `${r.charCount} 字 · ${formatTime(r.createdAt)}` }),
             ),
           ),
-          h('div', { class: 'row-wrap' },
-            copyable(r.id, `${r.id.slice(0, 8)}…`),
-            h('button', {
-              class: 'icon-btn',
-              type: 'button',
-              title: '从本地列表移除（服务端记录仍在）',
-              'aria-label': '从本地列表移除',
-              onclick: () => removeResume(r.id),
-            }, icon('trash', 15)),
-          ),
+          copyable(r.id, `${r.id.slice(0, 8)}…`),
         ),
         h('div', {},
           h('div', { class: 'text-xs text-muted', style: { marginBottom: '6px' }, text: '解析预览（前 200 字）' }),

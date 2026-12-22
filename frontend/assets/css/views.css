@@ -242,14 +242,6 @@
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
-.ask__source {
-  margin-left: auto;
-  font-size: var(--fs-2xs);
-  color: var(--text-faint);
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
 .ask__text {
   font-size: var(--fs-lg);
   line-height: var(--lh-relaxed);

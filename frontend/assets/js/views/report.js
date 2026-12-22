@@ -9,7 +9,7 @@ import {
   emptyState, copyText, downloadText, formatTime, copyable,
 } from '../dom.js';
 import { api, errorMessage } from '../api.js';
-import { getQuestionMeta, getRichScore, getState } from '../store.js';
+import { getQuestionDim, getRichScore, getState } from '../store.js';
 import {
   DIMENSIONS, aggregateDimensions, buildReportMarkdown, dimStats, radarSvg, scoreWord,
 } from './shared.js';
@@ -45,14 +45,13 @@ function reviewList(history, sessionId) {
   return h('div', { class: 'review' },
     history.map((r, i) => {
       const rich = getRichScore(sessionId, r.seq, r.depth);
-      const meta = getQuestionMeta(sessionId, r.seq, r.depth);
-      const dim = r.dimension || meta?.dimension;
+      const dim = r.dimension || getQuestionDim(sessionId, r.seq, r.depth);
       const offTopic = rich && rich.on_topic === false;
       return h('article', { class: 'review-item' },
         h('div', { class: 'review-item__head' },
           h('span', { class: 'text-xs text-muted', text: `${i + 1}.` }),
           h('strong', { class: 'text-sm', text: r.depth > 0 ? `第 ${r.seq} 题 · 追问第 ${r.depth} 层` : `第 ${r.seq} 题` }),
-          r.dimension || dim ? dimChip(dim) : null,
+          dim ? dimChip(dim) : null,
           offTopic ? badge('跑题', 'danger', { dot: true }) : null,
           r.answer == null ? badge('未作答', 'warn') : null,
         ),

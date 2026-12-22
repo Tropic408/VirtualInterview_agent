@@ -8,7 +8,7 @@ import {
   h, icon, iconSvg, alertBox, emptyState, toast, formatBytes, formatTime, copyable,
 } from '../dom.js';
 import { api, errorMessage } from '../api.js';
-import { addDoc, getState, removeDoc, subscribe } from '../store.js';
+import { addDoc, getState, subscribe } from '../store.js';
 import { dropzone } from './shared.js';
 
 const ACCEPT = '.pdf,.docx,.md,.txt';
@@ -73,13 +73,6 @@ export function renderKnowledge(ctx) {
         ),
         h('div', { class: 'list__aside' },
           copyable(d.id, `${d.id.slice(0, 8)}…`),
-          h('button', {
-            class: 'icon-btn',
-            type: 'button',
-            title: '从本地列表移除（向量库里的数据仍在）',
-            'aria-label': '从本地列表移除',
-            onclick: () => removeDoc(d.id),
-          }, icon('trash', 15)),
         ),
       )),
     ));

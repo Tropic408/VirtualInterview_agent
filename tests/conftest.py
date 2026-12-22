@@ -3,7 +3,8 @@ import zipfile
 
 import pytest
 
-# 在导入任何 app 模块之前设置测试环境变量，避免 Settings 读取真实 .env
+# 在导入任何 app 模块之前设置测试环境变量：单元测试不连接真实依赖，
+# 这里只填满足 Settings 必填校验的占位值，避免读取真实 .env 中的配置与凭据
 os.environ["APP_ENV"] = "test"
 os.environ["REDIS_URL"] = "redis://127.0.0.1:6379/15"
 os.environ["QDRANT_URL"] = "http://127.0.0.1:6333"

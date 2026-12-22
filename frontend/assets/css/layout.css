@@ -120,7 +120,6 @@
 .conn__dot[data-state="ok"] { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
 .conn__dot[data-state="degraded"] { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
 .conn__dot[data-state="down"] { background: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
-.conn__dot[data-state="mock"] { background: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
 .conn__dot[data-state="unknown"] { animation: pulse 1.6s var(--ease) infinite; }
 .conn__text { display: grid; min-width: 0; line-height: 1.3; }
 .conn__text strong {

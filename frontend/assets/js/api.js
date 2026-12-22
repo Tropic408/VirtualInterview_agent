@@ -7,7 +7,6 @@
  * - 上传走 XHR 而不是 fetch，只为拿到上传进度
  */
 import { getState } from './store.js';
-import * as mock from './mock.js';
 
 export class ApiError extends Error {
   constructor(message, { status = 0, detail = '', kind = 'http' } = {}) {
@@ -28,8 +27,6 @@ export function resolveBaseUrl() {
 }
 
 export function apiLabel() {
-  const s = getState();
-  if (s.mock) return '演示数据（未连接后端）';
   const base = resolveBaseUrl();
   return base || location.origin;
 }
@@ -54,7 +51,7 @@ function readableDetail(detail, status) {
   }
   const fallback = {
     400: '请求无法处理',
-    404: '目标不存在（会话或项目可能已被删除）',
+    404: '目标不存在（session_id 或 project_id 在后端查不到）',
     409: '当前状态不允许该操作',
     413: '文件超过大小上限',
     422: '请求参数未通过校验',
@@ -150,16 +147,14 @@ function upload(path, file, { onProgress, timeout = DEFAULT_TIMEOUT } = {}) {
   });
 }
 
-const useMock = () => getState().mock;
-
 /* ============================================================
    端点
+   这里只包后端真实存在的接口；没有对应端点的操作不在界面上出现。
    ============================================================ */
 
 export const api = {
   /** GET /health —— 四探针；503 也要能读到 body */
   async health({ timeout = 12_000 } = {}) {
-    if (useMock()) return mock.health();
     const base = resolveBaseUrl();
     const res = await fetch(base + '/health', { signal: AbortSignal.timeout(timeout) }).catch(() => null);
     if (!res) throw new ApiError('连不上后端', { kind: 'network' });
@@ -170,37 +165,31 @@ export const api = {
 
   /** GET / —— 服务信息 */
   async info() {
-    if (useMock()) return mock.info();
     return request('/', { timeout: 8000 });
   },
 
   /** POST /api/project —— 上传项目 zip，指纹幂等 */
   async uploadProject(file, opts = {}) {
-    if (useMock()) return mock.uploadProject(file, opts);
     return upload('/api/project', file, opts);
   },
 
   /** POST /api/ingest —— 文档切块入向量库 */
   async ingest(file, opts = {}) {
-    if (useMock()) return mock.ingest(file, opts);
     return upload('/api/ingest', file, opts);
   },
 
   /** POST /api/chat —— 检索后生成 */
   async chat(question, opts = {}) {
-    if (useMock()) return mock.chat(question, opts);
     return request('/api/chat', { method: 'POST', json: { question }, ...opts });
   },
 
   /** POST /api/interview/start */
   async startInterview(payload, opts = {}) {
-    if (useMock()) return mock.startInterview(payload, opts);
     return request('/api/interview/start', { method: 'POST', json: payload, ...opts });
   },
 
   /** POST /api/interview/{id}/answer */
   async answer(sessionId, answer, opts = {}) {
-    if (useMock()) return mock.answer(sessionId, answer, opts);
     return request(`/api/interview/${encodeURIComponent(sessionId)}/answer`, {
       method: 'POST', json: { answer }, ...opts,
     });
@@ -208,13 +197,11 @@ export const api = {
 
   /** GET /api/interview/{id} —— 断线恢复 */
   async detail(sessionId, opts = {}) {
-    if (useMock()) return mock.detail(sessionId, opts);
     return request(`/api/interview/${encodeURIComponent(sessionId)}`, { timeout: 20_000, ...opts });
   },
 
-  /** POST /api/resume —— 只存原文，二期才评判 */
+  /** POST /api/resume —— 只存原文 */
   async uploadResume(file, opts = {}) {
-    if (useMock()) return mock.uploadResume(file, opts);
     return upload('/api/resume', file, opts);
   },
 };
