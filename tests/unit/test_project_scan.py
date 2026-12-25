@@ -79,7 +79,11 @@ def test_scan_ignores_dirs_exts_and_empty_files(tmp_path):
 
 
 def test_scan_prioritizes_readme_entry_and_configs(tmp_path):
-    """README、入口文件和依赖清单优先级最高；data.json 在 15 个名额满时被挤出。"""
+    """README、依赖清单和入口文件优先级最高；data.json 在 15 个名额满时被挤出。
+
+    当前评分中 requirements.txt 同时命中配置(+700)与 .txt 文档(+200)加分，
+    因此排在只命中入口(+800)的 main.py 之前。
+    """
     (tmp_path / "README.md").write_text("# readme", encoding="utf-8")
     (tmp_path / "main.py").write_text("print(1)", encoding="utf-8")
     (tmp_path / "requirements.txt").write_text("fastapi==0.1", encoding="utf-8")
@@ -91,7 +95,7 @@ def test_scan_prioritizes_readme_entry_and_configs(tmp_path):
 
     names = [p.name for p in result.picked]
     assert len(names) == MAX_SUMMARY_FILES == 15
-    assert names[:3] == ["README.md", "main.py", "requirements.txt"]
+    assert names[:3] == ["README.md", "requirements.txt", "main.py"]
     # data.json 分数为 -1，在高分文件占满 15 个时被挤出
     assert "data.json" not in names
 

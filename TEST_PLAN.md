@@ -20,10 +20,10 @@
 
 ### 2.1 测试前置与约定
 
-- 仓库目前没有 `tests/` 目录，也没有 pytest 配置和测试依赖。开始写用例前先建立目录，并新增 `requirements-dev.txt`（pytest、pytest-asyncio、httpx、coverage、testcontainers 等），不改动生产 `requirements.txt`。
-- `app/core/db.py` 在 **import 时**用 `settings.mysql_dsn` 创建 engine。conftest 必须在导入 app 之前设置测试环境变量（`MYSQL_DSN`、`REDIS_URL` 以及 Settings 其他必填项），或导入后重载；每个测试使用独立测试库。
-- 本机 3306、6379 已被现有 MySQL/Redis 占用。测试容器使用随机端口和独立库名，不写死 compose 端口，不污染现有数据。
-- 默认测试不调真实模型：通过 monkeypatch `app.services.llm.chat`/`chat_json`，或替换 `app.state.http_client` 为 `httpx.MockTransport`，注入固定响应。
+- `tests/` 目录、`pytest.ini` 和 `requirements-dev.txt` 已建立（提交 `855f0ab`、`6234df6`）。`requirements-dev.txt` 包含 pytest（`>=8,<9`）、pytest-asyncio、pytest-cov、coverage、testcontainers[mysql]；`httpx` 沿用生产 `requirements.txt`，不重复列出。当前 `.venv` 实际安装 pytest 9.2.0，与 `requirements-dev.txt` 的 `<9` 约束不一致，安装前需统一版本约束。
+- `app/core/db.py` 在 **import 时**用 `settings.mysql_dsn` 创建 engine。`tests/conftest.py` 已在导入 app 之前设置 `APP_ENV=test`、`REDIS_URL`、`QDRANT_URL`、`MYSQL_DSN`、`DASHSCOPE_API_KEY` 占位值，避免读取真实 `.env` 中的配置与凭据；每个测试使用独立测试库。
+- 本机 3306、6379 已被现有 MySQL/Redis 占用。当前 conftest 的 `MYSQL_DSN` 仍写死为 `127.0.0.1:3306`（单元测试不建立连接，暂无影响）；服务/API 集成测试必须改为测试容器的随机端口和独立库名，不写死 compose 端口，不污染现有数据。
+- 默认测试不调真实模型：在消费方模块替换函数引用（`app.graph.nodes.chat_json`、`app.services.project_summary.chat`、`app.services.generator.chat`），或替换 `app.services.llm._request`，或替换 `app.state.http_client` 为 `httpx.MockTransport`，注入固定响应。注意 `from app.services.llm import chat/chat_json` 是导入时的值绑定，直接 monkeypatch `app.services.llm.chat`/`chat_json` 不会影响已导入的引用。
 - E2E 默认在进程内用 ASGI 传输层 + Mock 模型函数，依赖服务用测试容器独立端口。`compose.yaml` 的固定端口和 `.env` 不作为测试环境。模型 Mock 的注入方式在 conftest 中统一定义。
 - 前端目前没有 `package.json`。前端单测需先新建 `package.json` 和测试工具链（Vitest + jsdom 等）；`store.js` 依赖浏览器全局对象。
 - 测试只断言当前代码实际行为；已知缺口见第 14 节。
@@ -63,9 +63,11 @@ tests/
     └── sample_knowledge.md
 ```
 
+当前已存在 `conftest.py` 和 `unit/` 下的 6 个测试文件；`service/`、`api/`、`e2e/`、`fixtures/` 按后续阶段创建。
+
 ## 4. 单元测试
 
-### 4.1 项目扫描和 ZIP 安全
+### 4.1 项目扫描和 ZIP 安全（已实现，11 个用例）
 
 覆盖 `app/services/project_scan.py`。
 
@@ -74,24 +76,24 @@ tests/
 - ZIP 条目数超过 `MAX_SCAN_FILES`（20000）时抛 `RuntimeError`。
 - 单文件解压截断在 `MAX_FILE_BYTES`（1 MB），是截断不是失败；当前没有总解压大小限制。
 - `IGNORED_DIRS`（`.git`、`.venv`、`node_modules` 等）、`IGNORED_EXTS`、0 字节文件和超过 `MAX_FILE_BYTES` 的文件被忽略。
-- 评分排序：README > 入口文件 > 配置文件 > 文档；文件名含 `test` 扣分；`.json/.bak/.csv/.log` 等被排除；最终只取前 `MAX_SUMMARY_FILES`（15）个。
+- 评分排序：README > 入口文件 > 配置文件 > 文档；文件名含 `test` 扣分；`.json/.bak/.csv/.log` 和 `.gitignore` 等得 `-1` 分（排在最后，不是过滤掉；只有高分文件占满 15 个名额时才被挤出）；最终只取前 `MAX_SUMMARY_FILES`（15）个。
 - `_read_deps`：`requirements.txt` 去掉注释和 `-` 开头行；`pyproject.toml` 读 PEP 621 `[project].dependencies` 和 Poetry 依赖；`package.json` 合并 `dependencies` 与 `devDependencies`；只读根目录；每项最多 40 条；损坏配置吞掉异常，返回可用结果。
 - 空目录 / 空 ZIP 可以返回可用结果。
 - 指纹是相对路径 + 文件大小的 sha256：路径或大小变化时变化；**仅内容变化但大小不变时指纹不变**（已知取舍，不写成失效断言）。
 
-### 4.2 文本切块和文件解析
+### 4.2 文本切块和文件解析（已实现，15 个用例）
 
 覆盖 `chunker.py` 和 `parser.py`。
 
 - `chunk_text(text, chunk_size=500, overlap=50)`：非法 `overlap`（不在 `[0, chunk_size)`）抛 `ValueError`。
 - 空文本返回 `[]`；短文本返回单块；长短文本窗口大小和重叠正确。
-- 清理阶段把 CRLF/CR 规整为 LF、全角空格转过普通空格、制表符合并、压缩空行。
+- 清理阶段把 CRLF/CR 规整为 LF、全角空格转成普通空格、连续制表符替换为单个空格、压缩空行。
 - 切点优先取窗口后半段的换行，再依次取 `。！？，：`。
 - `parse(filename, data)` 支持 pdf/docx/md/txt；不支持的扩展名、损坏文件抛 `RuntimeError`。
 - DOCX 只取非空段落；PDF 逐页抽取文本；md/txt 按 UTF-8 解码并忽略无法解码字节。
 - **空 txt/md 不报错，返回空字符串**；空内容的拒绝在 API 层（resume 已拒绝，ingest 未做，见第 14 节）。
 
-### 4.3 用户画像和结构化契约
+### 4.3 用户画像和结构化契约（已实现，20 个用例）
 
 - 依赖包正确映射到技术栈（去重保序）。
 - 语言/文件类型统计、目录结构和项目规模（文件数 `<20` 小、`<=80` 中、其余较大）正确。
@@ -103,7 +105,7 @@ tests/
 - `FollowUp`：`depth` 在 1 到 3 之间，`text` 非空。
 - 各模型多余字段被拒绝（`extra="forbid"`）。
 
-### 4.4 LangGraph 节点
+### 4.4 LangGraph 节点（已实现，16 个用例）
 
 Mock `chat_json`，验证以下状态变化。
 
@@ -119,7 +121,7 @@ Mock `chat_json`，验证以下状态变化。
 - 达到最大追问深度或最大题数后结束；跑题时拉回一次。
 - 非法 JSON 会由 `chat_json` 重试（默认 `max_attempts=2`），重试失败抛出 `LLMError`；HTTP 错误不重试。
 
-## 5. 服务层测试
+## 5. 服务层测试（未开始）
 
 ### 5.1 项目上传和缓存
 
@@ -151,7 +153,7 @@ Mock `chat_json`，验证以下状态变化。
 - **`experience_kb` 不走向量检索**：开场时 `_load_experience(limit=30)` 从 MySQL 读面经并注入 `experience_records`（`tags_json` 脏数据要容错），单独测这条加载路径。
 - 生成：prompt 要求依据资料、无资料时说明、末尾用 `[编号]` 标注引用；引用编号没有后置校验，测试只验证上下文拼装和 mock 返回，不假定模型一定会标注。
 
-## 6. API 测试
+## 6. API 测试（未开始）
 
 使用 FastAPI 测试客户端并替换外部依赖。当前各模块错误映射不一致，先按**实际响应**断言：
 
@@ -168,7 +170,7 @@ Mock `chat_json`，验证以下状态变化。
 
 **注意**：统一为 502 或 4xx 的错误映射尚未实现（project、ingest、chat 会返回 500）。如果决定统一，先改实现再改断言。
 
-## 7. 数据库迁移测试
+## 7. 数据库迁移测试（未开始）
 
 使用临时 MySQL（独立端口和库名）验证 Alembic，不碰本机现有数据。
 
@@ -181,7 +183,7 @@ Mock `chat_json`，验证以下状态变化。
 - `0003` downgrade 只反向改索引名、保留 `resumes` 数据；`0001`/`0002` 的 downgrade 是空操作。
 - ORM 和数据库结构没有意外差异（`documents` 被排除在外）。
 
-## 8. 端到端场景
+## 8. 端到端场景（未开始）
 
 ### 8.1 项目到面试完成
 
@@ -197,7 +199,7 @@ Mock `chat_json`，验证以下状态变化。
 
 开始面试后让评分模型失败，接口返回 502，会话仍保留失败前的当前题和 `state_json`；再次提交回答后应能继续，且不会产生重复历史记录（失败前没有持久化）。开场模型失败时返回 502，且不留下会话记录（整体回滚）。
 
-## 9. 模型评测
+## 9. 模型评测（脚本已有，测试未自动化）
 
 `app/scripts/evaluate_scorer.py` 作为独立评测任务，执行人工分对照（`--mode human`）、模型初评分对照（`--mode repro`）和跨轮复现性评测（`--repeat N`）。统计 MAE、偏差、完全一致率、±1 分比例、分维度波动和每格不稳定数。该任务在 Prompt 变化时运行，不放入每次提交的快速回归。
 
@@ -205,13 +207,13 @@ Mock `chat_json`，验证以下状态变化。
 
 默认测试使用固定 Mock，避免 API 费用、网络波动和模型随机性。
 
-## 10. 前端测试
+## 10. 前端测试（未开始）
 
 前端当前没有 `package.json` 和测试工具链，需要先新建（Vitest + jsdom 或等价工具）。第一阶段测试 `api.js` 和 `store.js`：请求参数、超时、错误转换（`ApiError` 的 http/network/timeout/abort 类型）、本地面试/项目/会话缓存、草稿恢复、进度计算（stub 浏览器全局对象）。第二阶段使用 Playwright 覆盖健康检查、项目上传、缓存提示、创建面试、提交回答、评分显示、断线恢复、知识库问答和简历上传。
 
 ## 11. 执行命令
 
-前提：先安装测试依赖（`pip install -r requirements-dev.txt`，待建），并在导入 app 前设置测试环境变量。
+前提：安装测试依赖（`pip install -r requirements-dev.txt`，已建），并在导入 app 前设置测试环境变量（`tests/conftest.py` 已处理）。当前仅 `pytest tests/unit -q` 可运行，服务/API 目录待后续阶段创建。
 
 ```bash
 pytest tests/unit -q
@@ -223,15 +225,15 @@ python -m app.scripts.evaluate_scorer --mode repro --repeat 3
 
 ## 12. 阶段验收标准
 
-### 第一阶段
+### 第一阶段（已完成）
 
-先完成测试脚手架和测试依赖，再覆盖项目扫描、ZIP 安全、切块、解析、Schema、缓存和基础状态机测试，目标 30 到 40 个用例。
+测试脚手架、测试依赖和单元测试已落地：`tests/conftest.py`、`pytest.ini`、`requirements-dev.txt`，以及项目扫描、ZIP 安全、切块、解析、画像、Schema、LangGraph 节点与 LLM 重试共 62 个用例，超过原定 30 到 40 个目标。`pytest tests/unit -q` 全部通过。
 
-### 第二阶段
+### 第二阶段（未开始）
 
-完成面试服务、事务、API 错误码、会话恢复、简历、RAG 和面经加载测试，目标累计 60 到 80 个用例。整体覆盖率目标 75% 以上，核心服务模块（`app/services`、`app/graph`）达到 85% 以上。
+完成面试服务、事务、API 错误码、会话恢复、简历、RAG 和面经加载测试；整体覆盖率目标 75% 以上，核心服务模块（`app/services`、`app/graph`）达到 85% 以上。用例数在现有 62 个基础上按服务/API 实际覆盖面补齐（原“累计 60 到 80”已低于现状，不再适用）。
 
-### 第三阶段
+### 第三阶段（未开始）
 
 完成 Docker、Alembic、完整面试流程、异常恢复、缓存性能和前端关键页面测试，目标增加 10 到 15 条集成或端到端用例。
 
@@ -252,6 +254,25 @@ python -m app.scripts.evaluate_scorer --mode repro --repeat 3
 3. 错误映射不统一：`project`、`ingest`、`chat` 没有捕获 `LLMError`、`BadZipFile` 等，会返回 500。是否统一为 502/4xx 待定。
 4. `ingest` 对空文本和空 chunks 没有校验，embedding 空列表后仍调用 upsert。需补拒绝逻辑或明确行为。
 5. `evaluate_scorer.py` 不保存结果，需增加落盘。
-6. 仓库没有 `tests/`、`requirements-dev.txt`、pytest 配置、前端 `package.json` 和测试工具链，由第一阶段先补。
+6. 仓库已具备 `tests/`、`requirements-dev.txt`、pytest 配置；仍缺前端 `package.json` 和测试工具链，由前端测试阶段补。
 7. 指纹只包含相对路径和文件大小，内容变化但大小不变时不会失效（已知取舍）。
 8. `parser` 对空 txt/md 返回空字符串；resume 已在 API 层拒绝，ingest 未拒绝。
+
+## 15. 当前实现进度
+
+| 计划章节 | 状态 | 用例数 / 说明 |
+| --- | --- | --- |
+| 4.1 项目扫描和 ZIP 安全 | 已完成 | `tests/unit/test_project_scan.py`，11 |
+| 4.2 文本切块和文件解析 | 已完成 | `test_chunker.py` 9 + `test_parser.py` 6，共 15 |
+| 4.3 用户画像和结构化契约 | 已完成 | `test_profile.py` 12 + `test_schema.py` 8，共 20 |
+| 4.4 LangGraph 节点 | 已完成 | `test_graph_nodes.py`，16（含 `chat_json` 重试与错误处理 4） |
+| 5 服务层测试 | 未开始 | 待建 `tests/service/` 与测试容器 |
+| 6 API 测试 | 未开始 | 待建 `tests/api/` |
+| 7 数据库迁移测试 | 未开始 | 待建 `tests/service/test_migrations.py` |
+| 8 端到端场景 | 未开始 | 待建 `tests/e2e/` |
+| 9 模型评测 | 脚本已有，未自动化 | `app/scripts/evaluate_scorer.py` 可人工运行，不落盘 |
+| 10 前端测试 | 未开始 | 尚无 `package.json` 和测试工具链 |
+| 11 执行命令 | 部分可用 | `pytest tests/unit -q` 通过；服务/API 命令因目录未建暂不可运行 |
+| 12 第一阶段验收 | 已完成 | 62 个单元用例全部通过 |
+| 12 第二、三阶段 | 未开始 | — |
+| 13 CI 门禁 | 未配置 | 仓库暂无 CI 配置文件，目前仅手动运行 |
