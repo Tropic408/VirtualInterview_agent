@@ -10,7 +10,9 @@ import app.models.interview  # noqa: F401  register model metadata
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.mysql_dsn.replace("%", "%%"))
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # disable_existing_loggers=False：Alembic 初始化日志配置时不要禁用应用
+    # 已创建的 logger，否则同进程内后续测试的 caplog 会捕获不到业务日志。
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 

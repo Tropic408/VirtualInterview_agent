@@ -32,7 +32,7 @@ def upgrade() -> None:
             sa.PrimaryKeyConstraint("id", name="pk_interview_sessions"),
         )
         op.create_index("ix_interview_sessions_project_id", "interview_sessions", ["project_id"])
-        op.create_index("ix_interview_sessions_status", "interview_sessions", ["status"])
+        op.create_index("ix_status", "interview_sessions", ["status"])
 
     if "questions" not in existing:
         op.create_table(
@@ -50,8 +50,8 @@ def upgrade() -> None:
             sa.ForeignKeyConstraint(["session_id"], ["interview_sessions.id"], name="fk_questions_session_id_interview_sessions", ondelete="cascade"),
             sa.PrimaryKeyConstraint("id", name="pk_questions"),
         )
-        op.create_index("ix_questions_session_id", "questions", ["session_id"])
-        op.create_index("ix_questions_parent_id", "questions", ["parent_id"])
+        op.create_index("ix_session_id", "questions", ["session_id"])
+        op.create_index("ix_parent_id", "questions", ["parent_id"])
 
     if "answers" not in existing:
         op.create_table(
@@ -69,7 +69,7 @@ def upgrade() -> None:
             sa.ForeignKeyConstraint(["question_id"], ["questions.id"], name="fk_answers_question_id_questions", ondelete="CASCADE"),
             sa.PrimaryKeyConstraint("id", name="pk_answers"),
         )
-        op.create_index("ix_answers_question_id", "answers", ["question_id"])
+        op.create_index("ix_question_id", "answers", ["question_id"])
 
     if "interview_experiences" not in existing:
         op.create_table(
@@ -83,7 +83,7 @@ def upgrade() -> None:
             sa.Column("created_at", sa.DateTime(), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
             sa.PrimaryKeyConstraint("id", name="pk_interview_experiences"),
         )
-        op.create_index("ix_interview_experiences_point_id", "interview_experiences", ["point_id"])
+        op.create_index("ix_point_id", "interview_experiences", ["point_id"])
 
     if "projects" not in existing:
         op.create_table(
@@ -96,7 +96,7 @@ def upgrade() -> None:
             sa.Column("created_at", sa.DateTime(), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
             sa.PrimaryKeyConstraint("id", name="pk_projects"),
         )
-        op.create_index("ix_projects_fingerprint", "projects", ["fingerprint"])
+        op.create_index("ix_fingerprint", "projects", ["fingerprint"])
 
     if "resumes" not in existing:
         op.create_table(

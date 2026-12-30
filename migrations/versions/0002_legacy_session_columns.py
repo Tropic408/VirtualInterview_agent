@@ -30,7 +30,12 @@ def upgrade() -> None:
         op.add_column("interview_sessions", sa.Column("state_json", sa.Text(), nullable=True))
 
     indexes = {index["name"] for index in inspect(bind).get_indexes("interview_sessions")}
-    if "ix_interview_sessions_project_id" not in indexes:
+    # project_id 上只应保留一个索引：无论旧名还是 ORM 命名约定名已存在，
+    # 都不再补建旧名索引，避免同一列出现重复索引。
+    if (
+        "ix_project_id" not in indexes
+        and "ix_interview_sessions_project_id" not in indexes
+    ):
         op.create_index("ix_interview_sessions_project_id", "interview_sessions", ["project_id"])
 
 
