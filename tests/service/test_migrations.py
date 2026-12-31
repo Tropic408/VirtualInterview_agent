@@ -19,7 +19,19 @@ from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import URL, Engine
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-HEAD_REVISION = "0003_resumes_and_index_name"
+HEAD_REVISION = "0004_reconcile_legacy_indexes"
+
+# ORM 规范索引名 -> 老库手写长索引名（0003 之前旧基线的 6 组索引）
+LEGACY_INDEX_NAMES = {
+    "interview_sessions": {"ix_status": "ix_interview_sessions_status"},
+    "questions": {
+        "ix_session_id": "ix_questions_session_id",
+        "ix_parent_id": "ix_questions_parent_id",
+    },
+    "answers": {"ix_question_id": "ix_answers_question_id"},
+    "interview_experiences": {"ix_point_id": "ix_interview_experiences_point_id"},
+    "projects": {"ix_fingerprint": "ix_projects_fingerprint"},
+}
 
 EXPECTED_TABLES = {
     "interview_sessions",
@@ -725,3 +737,211 @@ def test_orm_metadata_has_no_unexpected_diff_with_migrated_schema(
     migration_db.config.stdout = output
     command.check(migration_db.config)
     assert "No new upgrade operations detected." in output.getvalue()
+
+
+def _rename_orm_indexes_to_legacy(engine: Engine) -> None:
+    """把旧基线（0002 之前）的 6 组索引名从 ORM 短名改回手写长名。"""
+    with engine.begin() as conn:
+        for table, mapping in LEGACY_INDEX_NAMES.items():
+            for new_name, old_name in mapping.items():
+                conn.execute(
+                    text(
+                        f"ALTER TABLE `{table}` "
+                        f"RENAME INDEX `{new_name}` TO `{old_name}`"
+                    )
+                )
+
+
+def _assert_indexes_match(engine: Engine, expected: dict[str, dict]) -> None:
+    for table, table_expected in expected.items():
+        assert _index_map(engine, table) == table_expected, (
+            f"{table} 索引不一致: {_index_map(engine, table)}"
+        )
+
+
+def _seed_related_rows(engine: Engine) -> None:
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO interview_sessions "
+                "(id, position, project_id, status, state_json) "
+                "VALUES ('s-old', '后端', 'p-old', 'active', '{}')"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO questions "
+                "(id, session_id, seq, dimension, text, source, depth) "
+                "VALUES ('q-old', 's-old', 1, '技术', '题目', 'project', 0)"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO answers (id, question_id, text) "
+                "VALUES ('a-old', 'q-old', '回答')"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO projects (id, name, fingerprint, summary) "
+                "VALUES ('p-old', '旧项目', 'fp-old', '摘要')"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO interview_experiences (id, raw_text, dimension) "
+                "VALUES ('e-old', '面经原文', '技术')"
+            )
+        )
+
+
+def _assert_seeded_rows_preserved(engine: Engine) -> None:
+    with engine.connect() as conn:
+        assert conn.execute(
+            text("SELECT project_id FROM interview_sessions WHERE id = 's-old'")
+        ).scalar_one() == "p-old"
+        assert conn.execute(
+            text("SELECT text FROM answers WHERE id = 'a-old'")
+        ).scalar_one() == "回答"
+        assert conn.execute(
+            text("SELECT name FROM projects WHERE id = 'p-old'")
+        ).scalar_one() == "旧项目"
+
+
+def test_legacy_baseline_upgrade_and_downgrade_index_symmetry(migration_db):
+    """老基线（旧 0002 路径，7 组旧索引名）升级修复并无损降级。"""
+    engine = migration_db.engine
+    command.upgrade(migration_db.config, "0002_legacy_session_columns")
+    _rename_orm_indexes_to_legacy(engine)
+    _seed_related_rows(engine)
+
+    # 先单独验证 0003 本身：外键支撑的旧名索引先建新名再删旧名，不触发 1553。
+    command.upgrade(migration_db.config, "0003_resumes_and_index_name")
+    assert _version_rows(engine) == ["0003_resumes_and_index_name"]
+    _assert_indexes_match(engine, EXPECTED_INDEXES)
+    _assert_seeded_rows_preserved(engine)
+
+    # 0004 在已由新 0003 规范化的库上是幂等空操作。
+    command.upgrade(migration_db.config, "head")
+    assert _version_rows(engine) == [HEAD_REVISION]
+    _assert_indexes_match(engine, EXPECTED_INDEXES)
+    _assert_seeded_rows_preserved(engine)
+
+    # 0004 降级回到 0003 之后的状态：仍是 ORM 规范索引名。
+    command.downgrade(migration_db.config, "0003_resumes_and_index_name")
+    assert _version_rows(engine) == ["0003_resumes_and_index_name"]
+    _assert_indexes_match(engine, EXPECTED_INDEXES)
+
+    # 老库 0002 -> 0003 -> 0004 -> 0003 -> 0002：6 组索引名为可预期的 ORM
+    # 规范名，project_id 回到旧名，数据不丢。
+    command.downgrade(migration_db.config, "0002_legacy_session_columns")
+    assert _version_rows(engine) == ["0002_legacy_session_columns"]
+    _assert_indexes_match(
+        engine,
+        {
+            "interview_sessions": {
+                "ix_interview_sessions_project_id": ["project_id"],
+                "ix_status": ["status"],
+            },
+            "questions": EXPECTED_INDEXES["questions"],
+            "answers": EXPECTED_INDEXES["answers"],
+            "interview_experiences": EXPECTED_INDEXES["interview_experiences"],
+            "projects": EXPECTED_INDEXES["projects"],
+        },
+    )
+    _assert_seeded_rows_preserved(engine)
+
+    # 再次升级恢复规范索引名且数据仍在。
+    command.upgrade(migration_db.config, "head")
+    assert _version_rows(engine) == [HEAD_REVISION]
+    _assert_indexes_match(engine, EXPECTED_INDEXES)
+    _assert_seeded_rows_preserved(engine)
+
+
+def test_0004_repairs_old_head_0003_legacy_and_duplicate_indexes(migration_db):
+    """已 stamp 旧 head 0003 的库（12 项索引差异 + 双 project_id 索引）升级 head 被修复。"""
+    engine = migration_db.engine
+    command.upgrade(migration_db.config, "0003_resumes_and_index_name")
+    # 模拟旧 0003 发布后的库：6 组长索引名仍在，且旧 create_all + 旧 0002
+    # 遗留了 ix_project_id 与 ix_interview_sessions_project_id 两个索引。
+    _rename_orm_indexes_to_legacy(engine)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "CREATE INDEX ix_interview_sessions_project_id "
+                "ON interview_sessions (project_id)"
+            )
+        )
+    _seed_related_rows(engine)
+
+    assert _version_rows(engine) == ["0003_resumes_and_index_name"]
+    assert "ix_interview_sessions_status" in _index_map(engine, "interview_sessions")
+    assert "ix_interview_sessions_project_id" in _index_map(engine, "interview_sessions")
+
+    command.upgrade(migration_db.config, "head")
+
+    assert _version_rows(engine) == [HEAD_REVISION]
+    _assert_indexes_match(engine, EXPECTED_INDEXES)
+    project_id_indexes = [
+        name
+        for name, columns in _index_map(engine, "interview_sessions").items()
+        if columns == ["project_id"]
+    ]
+    assert project_id_indexes == ["ix_project_id"]
+    _assert_seeded_rows_preserved(engine)
+
+    # 旧的 12 项 autogenerate 差异和重复索引差异都应消失。
+    output = io.StringIO()
+    migration_db.config.stdout = output
+    command.check(migration_db.config)
+    assert "No new upgrade operations detected." in output.getvalue()
+
+
+def test_0003_recreates_missing_project_id_index_when_both_names_absent(
+    migration_db,
+):
+    """project_id 两个索引名都缺失时升级要补建 ix_project_id。"""
+    engine = migration_db.engine
+    command.upgrade(migration_db.config, "0002_legacy_session_columns")
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "ALTER TABLE interview_sessions "
+                "DROP INDEX ix_interview_sessions_project_id"
+            )
+        )
+    assert all(
+        columns != ["project_id"]
+        for columns in _index_map(engine, "interview_sessions").values()
+    )
+
+    command.upgrade(migration_db.config, "head")
+
+    assert _version_rows(engine) == [HEAD_REVISION]
+    _assert_indexes_match(engine, EXPECTED_INDEXES)
+
+
+def test_upgrade_repairs_duplicate_project_id_indexes_before_0004(migration_db):
+    """旧 create_all 库同时存在两个 project_id 索引名时升级 head 只保留新名。"""
+    engine = migration_db.engine
+    command.upgrade(migration_db.config, "0002_legacy_session_columns")
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "CREATE INDEX ix_project_id "
+                "ON interview_sessions (project_id)"
+            )
+        )
+    assert set(_index_map(engine, "interview_sessions")) == {
+        "ix_project_id",
+        "ix_interview_sessions_project_id",
+        "ix_status",
+    }
+
+    command.upgrade(migration_db.config, "head")
+
+    assert _version_rows(engine) == [HEAD_REVISION]
+    assert _index_map(engine, "interview_sessions") == {
+        "ix_project_id": ["project_id"],
+        "ix_status": ["status"],
+    }
